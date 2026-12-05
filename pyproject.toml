@@ -18,7 +18,6 @@ file-store-bot = "src.__main__:main"
 
 [dependency-groups]
 dev = [
-    "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
 
