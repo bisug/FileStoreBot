@@ -3,6 +3,7 @@ import logging
 import signal
 from pathlib import Path
 
+import uvloop
 from pyrogram import Client, filters
 from pyrogram.handlers import MessageHandler
 
@@ -93,7 +94,7 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     try:
-        asyncio.run(amain())
+        uvloop.run(amain())
     except KeyboardInterrupt:
         logger.info("Interrupted")
     except Exception as exc:

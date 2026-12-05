@@ -9,7 +9,7 @@ authors = [
 ]
 dependencies = [
     "kuricrypt>=0.1.2",
-    "kurigram>=2.2.28",
+    "kurigram[fast]>=2.2.28",
     "pymongo>=4.20.2",
 ]
 

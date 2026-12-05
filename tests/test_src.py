@@ -376,6 +376,20 @@ def test_amain_graceful_shutdown_on_signal(monkeypatch):
     assert calls == ["ping", "stop", "close"]
 
 
+def test_main_uses_uvloop(monkeypatch):
+    from src import __main__ as entry
+
+    seen = {}
+
+    def fake_run(coro):
+        seen["ran"] = True
+        coro.close()
+
+    monkeypatch.setattr(entry.uvloop, "run", fake_run)
+    entry.main()
+    assert seen.get("ran") is True
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 
