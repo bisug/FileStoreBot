@@ -1,0 +1,209 @@
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+from src.config import Config
+from src.database.mongo import Database
+from src.utils import shortener
+from src.utils.conversation import ConversationManager
+from src.utils.encode import decode_payload, encode_payload, parse_start_param
+from src.utils.tools import parse_chat_id
+
+GOOD_ENV = {
+    "API_ID": "123",
+    "API_HASH": "hash",
+    "BOT_TOKEN": "token",
+    "OWNER_ID": "42",
+    "MONGO_DB": "mongodb://localhost:27017",
+}
+
+
+def test_encode_round_trip():
+    payload = encode_payload(123, 456, 789)
+    assert "=" not in payload
+    assert decode_payload(payload) == ("123", "456", "789")
+
+
+def test_parse_start_param():
+    payload = encode_payload(7, 8)
+    assert parse_start_param(f"/start link_{payload}") == ("link_", ("7", "8"))
+    payload = encode_payload(7, 8, 9)
+    assert parse_start_param(f"/start batchlink_{payload}") == (
+        "batchlink_",
+        ("7", "8", "9"),
+    )
+    assert parse_start_param("/start hello") is None
+
+
+def test_config_from_env():
+    config = Config.from_env(GOOD_ENV)
+    assert config.api_id == 123
+    assert config.owner_id == 42
+
+
+def test_config_missing_and_invalid():
+    with pytest.raises(ValueError, match="Missing environment variables"):
+        Config.from_env({})
+    with pytest.raises(ValueError, match="integers"):
+        Config.from_env({**GOOD_ENV, "API_ID": "nope"})
+
+
+def test_parse_chat_id():
+    assert parse_chat_id("-100123") == -100123
+    assert parse_chat_id(" @channel ") == "@channel"
+
+
+def test_shorten_link(monkeypatch):
+    seen = {}
+
+    def fake_get_json(url):
+        seen["url"] = url
+        return {"status": "success", "shortenedUrl": "https://short.example/abc"}
+
+    monkeypatch.setattr(shortener, "_get_json", fake_get_json)
+    result = asyncio.run(
+        shortener.shorten_link("https://api.example/api?", "key", "http://t.me/bot?x=1")
+    )
+    assert result == "https://short.example/abc"
+    assert "api=key" in seen["url"]
+    assert "https%3A%2F%2Ft.me%2Fbot%3Fx%3D1" in seen["url"]
+
+
+def test_shorten_link_failure(monkeypatch):
+    monkeypatch.setattr(
+        shortener, "_get_json", lambda url: {"status": "error", "message": "bad key"}
+    )
+    with pytest.raises(ValueError, match="bad key"):
+        asyncio.run(
+            shortener.shorten_link("https://api.example/api", "k", "https://t.me/b")
+        )
+
+
+class FakeCollection:
+    def __init__(self):
+        self.calls = []
+
+    async def update_one(self, filter_, update, upsert=False):
+        self.calls.append((filter_, update, upsert))
+
+    async def find_one(self, filter_):
+        return None
+
+    async def count_documents(self, filter_):
+        return 0
+
+    async def find(self, filter_, projection=None):
+        if False:
+            yield {}
+
+
+def _database_with_fakes():
+    db = Database.__new__(Database)
+    db._tools = FakeCollection()
+    db._users = FakeCollection()
+    return db
+
+
+def test_database_upserts():
+    db = _database_with_fakes()
+    asyncio.run(db.set_channel(1, -100))
+    asyncio.run(db.set_shortener(1, "https://api.example", "key"))
+    asyncio.run(db.add_user(2))
+    assert db._tools.calls[0][1] == {"$set": {"channel_id": -100}}
+    assert db._tools.calls[0][2] is True
+    assert db._tools.calls[1][1] == {
+        "$set": {"api_url": "https://api.example", "api_key": "key"}
+    }
+    assert db._users.calls[0][1] == {"$setOnInsert": {"user": 2}}
+
+
+def test_database_remove_unsets():
+    db = _database_with_fakes()
+    asyncio.run(db.remove_channel(1))
+    assert db._tools.calls[0][1] == {"$unset": {"channel_id": ""}}
+
+
+class FakeClient:
+    def __init__(self):
+        self.sent = []
+
+    async def send_message(self, chat_id, text):
+        self.sent.append((chat_id, text))
+
+
+def _fake_message(text, user_id=5, chat_id=9):
+    return SimpleNamespace(
+        text=text,
+        from_user=SimpleNamespace(id=user_id),
+        chat=SimpleNamespace(id=chat_id),
+    )
+
+
+def test_conversation_ask_resolves_on_reply():
+    async def run():
+        manager = ConversationManager()
+        client = FakeClient()
+        task = asyncio.create_task(manager.ask(client, 9, 5, "Link?"))
+        await asyncio.sleep(0)
+        assert client.sent == [(9, "Link?")]
+        await manager.handle(client, _fake_message("https://t.me/c/1/2"))
+        message = await task
+        assert message.text == "https://t.me/c/1/2"
+
+    asyncio.run(run())
+
+
+def test_conversation_ask_times_out():
+    async def run():
+        manager = ConversationManager()
+        result = await manager.ask(FakeClient(), 9, 5, "Link?", timeout_seconds=0.01)
+        assert result is None
+        assert manager._pending == {}
+
+    asyncio.run(run())
+
+
+def test_conversation_ignores_commands_and_other_users():
+    async def run():
+        manager = ConversationManager()
+        client = FakeClient()
+        task = asyncio.create_task(manager.ask(client, 9, 5, "Link?"))
+        await asyncio.sleep(0)
+        await manager.handle(client, _fake_message("/start"))
+        await manager.handle(client, _fake_message("hi", user_id=6))
+        assert not task.done()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run())
+
+
+def test_plugins_register_handlers():
+    from pyrogram import Client
+
+    app = Client(
+        "testbot",
+        api_id=1,
+        api_hash="x",
+        bot_token="1:x",
+        in_memory=True,
+        plugins={"root": "src.plugins"},
+    )
+    app.load_plugins()
+    names = {
+        handler.callback.__name__
+        for handlers in app.dispatcher.groups.values()
+        for handler in handlers
+    }
+    assert names == {
+        "start",
+        "handle_callback",
+        "watcher",
+        "batch",
+        "broadcast",
+        "announce",
+        "stats",
+        "register_user",
+    }
