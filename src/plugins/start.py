@@ -3,6 +3,7 @@ import html
 import logging
 
 from pyrogram import Client, filters
+from pyrogram.enums import ButtonStyle
 from pyrogram.errors import FloodWait, MessageNotModified
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -36,7 +37,13 @@ def _self_name(client: Client) -> str:
 
 def _home_buttons() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Tool Box", callback_data="tools_")]]
+        [
+            [
+                InlineKeyboardButton(
+                    "Tool Box", style=ButtonStyle.PRIMARY, callback_data="tools_"
+                )
+            ]
+        ]
     )
 
 
@@ -56,10 +63,24 @@ def _tools_buttons() -> InlineKeyboardMarkup:
 def _tool_buttons(name: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton(f"Set {name}", callback_data=f"set_{name.lower()}")],
             [
-                InlineKeyboardButton("Remove", callback_data=f"rm_{name.lower()}"),
-                InlineKeyboardButton("View", callback_data=f"views_{name.lower()}"),
+                InlineKeyboardButton(
+                    f"Set {name}",
+                    style=ButtonStyle.SUCCESS,
+                    callback_data=f"set_{name.lower()}",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    "Remove",
+                    style=ButtonStyle.DANGER,
+                    callback_data=f"rm_{name.lower()}",
+                ),
+                InlineKeyboardButton(
+                    "View",
+                    style=ButtonStyle.PRIMARY,
+                    callback_data=f"views_{name.lower()}",
+                ),
             ],
             [InlineKeyboardButton("Back", callback_data="tools_")],
         ]

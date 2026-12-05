@@ -2,6 +2,7 @@ import html
 import logging
 
 from pyrogram import Client, filters
+from pyrogram.enums import ButtonStyle
 from pyrogram.errors import FloodWait
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -23,7 +24,9 @@ async def _link_buttons(
     if not username:
         raise RuntimeError("Bot username unavailable")
     bot_link = f"https://t.me/{username}?start={payload}"
-    buttons = [[InlineKeyboardButton("Bot Link", url=bot_link)]]
+    buttons = [
+        [InlineKeyboardButton("Bot Link", style=ButtonStyle.PRIMARY, url=bot_link)]
+    ]
     data = await db.get_tool(user_id)
     if data and data.get("api_url") and data.get("api_key"):
         try:
@@ -31,7 +34,13 @@ async def _link_buttons(
         except ValueError:
             logger.exception("Shortener failed, falling back to bot link")
         else:
-            buttons.append([InlineKeyboardButton("Shortener Link", url=short)])
+            buttons.append(
+                [
+                    InlineKeyboardButton(
+                        "Shortener Link", style=ButtonStyle.LINK, url=short
+                    )
+                ]
+            )
     return InlineKeyboardMarkup(buttons)
 
 

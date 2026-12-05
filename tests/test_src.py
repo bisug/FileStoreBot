@@ -727,6 +727,42 @@ def test_start_deliver_failure_replies_error():
     asyncio.run(run())
 
 
+def test_button_styles():
+    from pyrogram.enums import ButtonStyle
+
+    from src.plugins.start import _home_buttons, _tool_buttons
+
+    assert _home_buttons().inline_keyboard[0][0].style == ButtonStyle.PRIMARY
+    rows = _tool_buttons("Database").inline_keyboard
+    assert rows[0][0].style == ButtonStyle.SUCCESS
+    assert rows[1][0].style == ButtonStyle.DANGER
+    assert rows[1][1].style == ButtonStyle.PRIMARY
+
+
+def test_link_button_styles(monkeypatch):
+    from pyrogram.enums import ButtonStyle
+
+    from src.plugins import media
+
+    class FakeDB:
+        async def get_tool(self, user_id):
+            return {"api_url": "https://api.example", "api_key": "k"}
+
+    async def fake_shorten(api_url, api_key, link):
+        return "https://short.example/x"
+
+    monkeypatch.setattr(media, "shorten_link", fake_shorten)
+
+    async def run():
+        client = SimpleNamespace(bot_username="storebot", me=None)
+        buttons = await media._link_buttons(client, FakeDB(), 5, "link_x")
+        rows = buttons.inline_keyboard
+        assert rows[0][0].style == ButtonStyle.PRIMARY
+        assert rows[1][0].style == ButtonStyle.LINK
+
+    asyncio.run(run())
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 

@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING, Any
 
-from pyrogram.enums import ChatMemberStatus
+from pyrogram.enums import ButtonStyle, ChatMemberStatus
 from pyrogram.errors import FloodWait, MessageIdInvalid, UserNotParticipant
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -53,8 +53,20 @@ async def _force_gate(
         )
         buttons = InlineKeyboardMarkup(
             [
-                [InlineKeyboardButton("Join Update Channel", url=invite.invite_link)],
-                [InlineKeyboardButton("Try Again", callback_data=retry_data)],
+                [
+                    InlineKeyboardButton(
+                        "Join Update Channel",
+                        style=ButtonStyle.PRIMARY,
+                        url=invite.invite_link,
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        "Try Again",
+                        style=ButtonStyle.SUCCESS,
+                        callback_data=retry_data,
+                    )
+                ],
             ]
         )
         await reply_target.reply_text(
