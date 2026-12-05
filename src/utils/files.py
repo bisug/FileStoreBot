@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import time
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from pyrogram.enums import ButtonStyle, ChatMemberStatus
@@ -21,6 +23,9 @@ if TYPE_CHECKING:
     from src.database.mongo import Database
 
 logger = logging.getLogger(__name__)
+
+_INVITE_TTL_SECONDS = 600
+_invite_cache: dict[str, tuple[str, float]] = {}
 
 
 def media_file_id(message: Message) -> str | None:
@@ -103,14 +108,25 @@ async def _force_gate(
 
 
 async def _invite_url(client: Client, force_channel: Any) -> str | None:
+    key = str(force_channel)
+    now = time.monotonic()
+    cached = _invite_cache.get(key)
+    if cached is not None and cached[1] > now:
+        return cached[0]
     try:
         invite = await call_with_flood_retry(
-            lambda: client.create_chat_invite_link(force_channel)
+            lambda: client.create_chat_invite_link(
+                force_channel,
+                name="File Store Bot force sub",
+                expire_date=datetime.now(UTC) + timedelta(seconds=_INVITE_TTL_SECONDS),
+            )
         )
     except Exception:
         logger.exception("Failed to create force channel invite link")
         invite = None
     if invite is not None and invite.invite_link:
+        # Concurrent cache misses may create two links; the last cached wins.
+        _invite_cache[key] = (invite.invite_link, now + _INVITE_TTL_SECONDS)
         return invite.invite_link
     if isinstance(force_channel, str) and force_channel.startswith("@"):
         return f"https://t.me/{force_channel[1:]}"

@@ -1053,6 +1053,67 @@ def test_force_gate_falls_back_to_username_link():
     asyncio.run(run())
 
 
+def test_invite_link_cached_and_recreated_after_expiry():
+    from pyrogram.enums import ChatMemberStatus
+
+    from src.utils import files
+    from src.utils.files import deliver_file
+
+    async def run():
+        files._invite_cache.clear()
+        client = _force_gate_client(member_status=ChatMemberStatus.LEFT)
+        creates = {"count": 0}
+
+        async def counting_create(chat_id, **kwargs):
+            creates["count"] += 1
+            assert kwargs["name"] == "File Store Bot force sub"
+            assert kwargs["expire_date"] is not None
+            return SimpleNamespace(invite_link="https://t.me/+new")
+
+        client.create_chat_invite_link = counting_create
+        db = _force_gate_db(-200)
+
+        target1 = _ForceGateTarget()
+        await deliver_file(
+            client,
+            db,
+            owner_id=1,
+            file_id=2,
+            sender_id=5,
+            sender_name="Ada",
+            reply_target=target1,
+        )
+        target2 = _ForceGateTarget()
+        await deliver_file(
+            client,
+            db,
+            owner_id=1,
+            file_id=2,
+            sender_id=6,
+            sender_name="Bob",
+            reply_target=target2,
+        )
+        assert creates["count"] == 1
+        assert target2.replies[0][1].inline_keyboard[0][0].url == ("https://t.me/+new")
+
+        files._invite_cache[str(-200)] = ("https://t.me/+old", 0.0)
+        target3 = _ForceGateTarget()
+        await deliver_file(
+            client,
+            db,
+            owner_id=1,
+            file_id=2,
+            sender_id=7,
+            sender_name="Cid",
+            reply_target=target3,
+        )
+        assert creates["count"] == 2
+        assert target3.replies[0][1].inline_keyboard[0][0].url == ("https://t.me/+new")
+        files._invite_cache.clear()
+
+    asyncio.run(run())
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 
