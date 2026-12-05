@@ -97,6 +97,33 @@ Notes:
 - Upgrading an existing app: `heroku stack:set heroku-26`, then push again.
 - Dyno restarts send `SIGTERM`; the bot shuts down gracefully.
 
+## Deploy on Render
+
+Blueprint (`render.yaml`) provisions a Python **background worker** —
+no HTTP port needed. The Python version comes from `.python-version`
+(3.15), dependencies install with `uv sync --locked` from `uv.lock`,
+and the worker starts with `uv run python -m src`.
+
+1. In the Render Dashboard, choose **New → Blueprint** and select this
+   repository. Render reads `render.yaml` and prompts for the env vars
+   (`API_ID`, `API_HASH`, `BOT_TOKEN`, `OWNER_ID`, `MONGO_DB`, optional
+   `START_IMG`).
+2. Apply the blueprint. Pushes to `master` redeploy automatically.
+
+Manual alternative: create a Background Worker service with runtime
+Python, build command `uv sync --locked`, start command
+`uv run python -m src`, and the same env vars.
+
+Notes:
+
+- Run exactly **one** instance. The Telegram session file lives on the
+  ephemeral instance filesystem and a second instance would fight over
+  the same bot session.
+- For MongoDB Atlas, allow `0.0.0.0/0` in Network Access (Render IPs
+  are dynamic).
+- Restarts and deploys send `SIGTERM`; the bot shuts down gracefully.
+  Watch stdout via the Render Logs tab.
+
 ## How it works
 
 1. In the Tool Box, set a database channel you administer.

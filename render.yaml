@@ -1,0 +1,21 @@
+services:
+  - type: worker
+    name: file-store-bot
+    runtime: python
+    branch: master
+    plan: starter
+    buildCommand: uv sync --locked
+    startCommand: uv run python -m src
+    envVars:
+      - key: API_ID
+        sync: false
+      - key: API_HASH
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: OWNER_ID
+        sync: false
+      - key: MONGO_DB
+        sync: false
+      - key: START_IMG
+        sync: false
