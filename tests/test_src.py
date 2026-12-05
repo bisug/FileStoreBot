@@ -759,6 +759,8 @@ def test_link_button_styles(monkeypatch):
         rows = buttons.inline_keyboard
         assert rows[0][0].style == ButtonStyle.PRIMARY
         assert rows[1][0].style == ButtonStyle.LINK
+        assert rows[2][0].text == "Copy Link"
+        assert rows[2][0].copy_text.text == "https://t.me/storebot?start=link_x"
 
     asyncio.run(run())
 

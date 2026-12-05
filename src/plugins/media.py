@@ -41,6 +41,7 @@ async def _link_buttons(
                     )
                 ]
             )
+    buttons.append([InlineKeyboardButton("Copy Link", copy_text=bot_link)])
     return InlineKeyboardMarkup(buttons)
 
 
