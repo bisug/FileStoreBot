@@ -176,6 +176,23 @@ def test_database_ping():
     db._client = SimpleNamespace(admin=FakeAdmin(PyMongoError("down")))
     with pytest.raises(RuntimeError, match="Cannot connect to MongoDB"):
         asyncio.run(db.ping())
+    with pytest.raises(RuntimeError, match="Cannot connect to MongoDB"):
+        asyncio.run(db.latency_ms())
+
+
+def test_database_latency_ms_is_median_of_samples():
+    db = _database_with_fakes()
+    calls = []
+
+    class TimingAdmin:
+        async def command(self, name):
+            calls.append(name)
+            return {"ok": 1}
+
+    db._client = SimpleNamespace(admin=TimingAdmin())
+    result = asyncio.run(db.latency_ms(samples=3))
+    assert calls == ["ping"] * 3
+    assert result >= 0
 
 
 def test_database_remove_unsets():

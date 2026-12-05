@@ -1,4 +1,6 @@
 import asyncio
+import statistics
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -19,10 +21,19 @@ class Database:
         self._users = self._client["src"]["users"]
 
     async def ping(self, timeout_seconds: float = 5) -> None:
+        await self._ping_once(timeout_seconds)
+
+    async def latency_ms(self, samples: int = 3) -> float:
+        values = [await self._ping_once(5) for _ in range(samples)]
+        return float(statistics.median(values))
+
+    async def _ping_once(self, timeout_seconds: float) -> float:
+        started = time.perf_counter_ns()
         try:
             await asyncio.wait_for(self._client.admin.command("ping"), timeout_seconds)
         except (TimeoutError, PyMongoError) as exc:
             raise RuntimeError(f"Cannot connect to MongoDB: {exc}") from exc
+        return (time.perf_counter_ns() - started) / 1_000_000
 
     async def close(self) -> None:
         await self._client.close()
