@@ -1,3 +1,11 @@
+def bot_name(me) -> str:
+    """Display name for the bot itself, from a Telegram user object."""
+    if me is None:
+        return "File Store Bot"
+    parts = [getattr(me, "first_name", None), getattr(me, "last_name", None)]
+    return " ".join(part for part in parts if part) or "File Store Bot"
+
+
 START_TEXT = (
     "Hi {name}!\n\n"
     "I'm File Store Bot, the perfect place to store your files and videos. "

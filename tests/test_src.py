@@ -354,7 +354,9 @@ def test_amain_graceful_shutdown_on_signal(monkeypatch):
             self.is_started = False
 
         async def get_me(self):
-            return SimpleNamespace(username="bot")
+            return SimpleNamespace(
+                username="storebot", first_name="Store", last_name="Bot", id=99
+            )
 
     class FakeDB:
         async def ping(self):
@@ -374,6 +376,9 @@ def test_amain_graceful_shutdown_on_signal(monkeypatch):
 
     asyncio.run(run())
     assert calls == ["ping", "stop", "close"]
+    assert fake_app.bot_id == 99
+    assert fake_app.bot_username == "storebot"
+    assert fake_app.bot_name == "Store Bot"
 
 
 def test_main_uses_uvloop(monkeypatch):

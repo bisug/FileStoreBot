@@ -10,6 +10,7 @@ from pyrogram.handlers import MessageHandler
 from src.config import Config
 from src.database.mongo import Database
 from src.utils.conversation import ConversationManager
+from src.utils.texts import bot_name
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +70,10 @@ async def amain() -> None:
         await database.ping()
         await app.start()
         me = await app.get_me()
-        logger.info("Deployed as @%s", me.username)
+        app.bot_id = me.id
+        app.bot_username = me.username
+        app.bot_name = bot_name(me)
+        logger.info("Deployed as %s (@%s, id=%s)", app.bot_name, me.username, me.id)
         await shutdown.wait()
     except asyncio.CancelledError:
         if task is not None and task.cancelling():
