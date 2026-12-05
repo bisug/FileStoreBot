@@ -118,7 +118,10 @@ async def deliver_file(
         )
         return
     await client.send_cached_media(
-        chat_id=sender_id, file_id=cached_id, caption=message.caption or ""
+        chat_id=sender_id,
+        file_id=cached_id,
+        caption=message.caption or "",
+        caption_entities=message.caption_entities,
     )
 
 
@@ -150,7 +153,10 @@ async def deliver_batch(
             if not cached_id:
                 continue
             await client.send_cached_media(
-                chat_id=sender_id, file_id=cached_id, caption=message.caption or ""
+                chat_id=sender_id,
+                file_id=cached_id,
+                caption=message.caption or "",
+                caption_entities=message.caption_entities,
             )
         except Exception:
             logger.exception("Failed to deliver file %s", current_id)

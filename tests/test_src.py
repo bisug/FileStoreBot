@@ -512,6 +512,61 @@ def test_stats_reports_telegram_and_db_latency():
     asyncio.run(run())
 
 
+def test_start_escapes_user_and_bot_names():
+    from src.plugins.start import start
+
+    async def run():
+        message = FakeStartMessage()
+        message.from_user.first_name = "<b>Ada</b> & Co"
+        me = SimpleNamespace(first_name="A & B", last_name=None)
+        await start(SimpleNamespace(start_img=None, me=me), message)
+        assert "&lt;b&gt;Ada&lt;/b&gt; &amp; Co" in message.texts[0]
+        assert "I'm A &amp; B," in message.texts[0]
+
+    asyncio.run(run())
+
+
+def test_deliver_file_preserves_caption_entities():
+    from src.utils.files import deliver_file
+
+    sent = {}
+
+    class FakeDB:
+        async def get_tool(self, user_id):
+            return {"channel_id": -100}
+
+    class FakeClient:
+        async def get_messages(self, chat_id, message_id):
+            return SimpleNamespace(
+                video=SimpleNamespace(file_id="FID"),
+                document=None,
+                caption="cap <b>x</b>",
+                caption_entities=["ENT"],
+            )
+
+        async def send_cached_media(self, **kwargs):
+            sent.update(kwargs)
+
+    class FakeTarget:
+        async def reply_text(self, *args, **kwargs):
+            raise AssertionError("no reply expected")
+
+    async def run():
+        await deliver_file(
+            FakeClient(),
+            FakeDB(),
+            owner_id=1,
+            file_id=2,
+            sender_id=5,
+            sender_name="x",
+            reply_target=FakeTarget(),
+        )
+
+    asyncio.run(run())
+    assert sent["caption"] == "cap <b>x</b>"
+    assert sent["caption_entities"] == ["ENT"]
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 

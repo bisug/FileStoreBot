@@ -1,3 +1,4 @@
+import html
 import logging
 
 from pyrogram import Client, filters
@@ -11,9 +12,10 @@ logger = logging.getLogger(__name__)
 
 
 def _self_name(client: Client) -> str:
-    return getattr(client, "bot_name", None) or texts.bot_name(
+    name = getattr(client, "bot_name", None) or texts.bot_name(
         getattr(client, "me", None)
     )
+    return html.escape(name)
 
 
 def _home_buttons() -> InlineKeyboardMarkup:
@@ -79,7 +81,8 @@ async def start(client: Client, message) -> None:
             await message.reply_text("<b>Invalid link.</b>")
         return
     caption = texts.START_TEXT.format(
-        name=message.from_user.first_name, bot=_self_name(client)
+        name=html.escape(message.from_user.first_name or ""),
+        bot=_self_name(client),
     )
     start_img = getattr(client, "start_img", None)
     if not start_img:

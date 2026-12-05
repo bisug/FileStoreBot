@@ -1,3 +1,4 @@
+import html
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -59,7 +60,7 @@ async def view_channel(client: Client, query: CallbackQuery, db: Database) -> No
         await query.message.reply_text(
             "<b>Here is your channel ID. "
             "All your data will be stored in this channel.</b>"
-            f"\n\n• <code>{data['channel_id']}</code>"
+            f"\n\n• <code>{html.escape(str(data['channel_id']))}</code>"
         )
     else:
         await query.answer("You haven't set any channel ID!", show_alert=True)
@@ -102,7 +103,7 @@ async def view_force_channel(
         await query.message.reply_text(
             "<b>Here is your force channel ID, where users will be required "
             f"to join before they can use the bot.</b>"
-            f"\n\n• <code>{data['force_channel']}</code>"
+            f"\n\n• <code>{html.escape(str(data['force_channel']))}</code>"
         )
     else:
         await query.answer("You haven't set any force channel ID!", show_alert=True)
@@ -150,8 +151,8 @@ async def view_shortener(client: Client, query: CallbackQuery, db: Database) -> 
     if data and data.get("api_url") and data.get("api_key"):
         await query.message.reply_text(
             f"<b>Here is your shortener url and key:</b>\n\n"
-            f"<b>Api Url</b>: <code>{data['api_url']}</code>\n"
-            f"<b>Api Key</b>: <code>{data['api_key']}</code>"
+            f"<b>Api Url</b>: <code>{html.escape(str(data['api_url']))}</code>\n"
+            f"<b>Api Key</b>: <code>{html.escape(str(data['api_key']))}</code>"
         )
     else:
         await query.answer(

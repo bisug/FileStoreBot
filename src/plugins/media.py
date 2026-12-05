@@ -1,3 +1,4 @@
+import html
 import logging
 
 from pyrogram import Client, filters
@@ -53,11 +54,15 @@ async def watcher(client: Client, message) -> None:
         )
         payload = FILE_PREFIX + encode_payload(user_id, post.id)
         buttons = await _link_buttons(client, db, user_id, payload)
-        await post.edit_caption(message.caption or "", reply_markup=buttons)
+        await post.edit_caption(
+            message.caption or "",
+            caption_entities=message.caption_entities,
+            reply_markup=buttons,
+        )
         await status.edit_text(texts.POST_TEXT, reply_markup=buttons)
     except Exception as exc:
         logger.exception("Failed to store media")
-        await status.edit_text(f"<b>Error</b>: {exc}")
+        await status.edit_text(f"<b>Error</b>: {html.escape(str(exc))}")
 
 
 def _message_id_from_link(text: str) -> int:
