@@ -10,6 +10,12 @@ from src.utils.files import deliver_batch, deliver_file
 logger = logging.getLogger(__name__)
 
 
+def _self_name(client: Client) -> str:
+    return getattr(client, "bot_name", None) or texts.bot_name(
+        getattr(client, "me", None)
+    )
+
+
 def _home_buttons() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [[InlineKeyboardButton("Tool Box", callback_data="tools_")]]
@@ -72,7 +78,9 @@ async def start(client: Client, message) -> None:
         except ValueError, IndexError:
             await message.reply_text("**Invalid link.**")
         return
-    caption = texts.START_TEXT.format(name=message.from_user.first_name)
+    caption = texts.START_TEXT.format(
+        name=message.from_user.first_name, bot=_self_name(client)
+    )
     start_img = getattr(client, "start_img", None)
     if not start_img:
         await message.reply_text(caption, reply_markup=_home_buttons())
@@ -92,11 +100,16 @@ async def handle_callback(client: Client, query) -> None:
     db = client.db
     if data == "home_":
         await query.message.edit_text(
-            texts.START_TEXT.format(name=query.from_user.mention),
+            texts.START_TEXT.format(
+                name=query.from_user.mention, bot=_self_name(client)
+            ),
             reply_markup=_home_buttons(),
         )
     elif data == "tools_":
-        await query.message.edit_text(texts.TOOLS_TEXT, reply_markup=_tools_buttons())
+        await query.message.edit_text(
+            texts.TOOLS_TEXT.format(bot=_self_name(client)),
+            reply_markup=_tools_buttons(),
+        )
     elif data == "database_":
         await query.message.edit_text(
             texts.DATABASE_TEXT, reply_markup=_tool_buttons("Database")

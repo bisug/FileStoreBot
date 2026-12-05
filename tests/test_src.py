@@ -395,6 +395,63 @@ def test_main_uses_uvloop(monkeypatch):
     assert seen.get("ran") is True
 
 
+def test_bot_name_helper():
+    from src.utils.texts import bot_name
+
+    assert bot_name(None) == "File Store Bot"
+    me = SimpleNamespace(first_name="Store", last_name="Bot")
+    assert bot_name(me) == "Store Bot"
+    assert bot_name(SimpleNamespace(first_name="Store", last_name=None)) == "Store"
+
+
+def test_start_uses_bot_self_name():
+    from src.plugins.start import start
+
+    async def run():
+        message = FakeStartMessage()
+        me = SimpleNamespace(first_name="Store", last_name="Bot")
+        await start(SimpleNamespace(start_img=None, me=me), message)
+        assert "I'm Store Bot," in message.texts[0]
+
+    asyncio.run(run())
+
+
+def test_start_uses_cached_bot_name():
+    from src.plugins.start import start
+
+    async def run():
+        message = FakeStartMessage()
+        me = SimpleNamespace(first_name="Live", last_name="Name")
+        client = SimpleNamespace(start_img=None, me=me, bot_name="Cached Bot")
+        await start(client, message)
+        assert "I'm Cached Bot," in message.texts[0]
+
+    asyncio.run(run())
+
+
+def test_link_buttons_use_bot_username():
+    from src.plugins.media import _link_buttons
+
+    class FakeDB:
+        async def get_tool(self, user_id):
+            return None
+
+    async def run():
+        cached = SimpleNamespace(
+            bot_username="cachedbot", me=SimpleNamespace(username="livebot")
+        )
+        buttons = await _link_buttons(cached, FakeDB(), 5, "link_x")
+        assert (
+            buttons.inline_keyboard[0][0].url == "https://t.me/cachedbot?start=link_x"
+        )
+
+        live = SimpleNamespace(me=SimpleNamespace(username="livebot"))
+        buttons = await _link_buttons(live, FakeDB(), 5, "link_x")
+        assert buttons.inline_keyboard[0][0].url == "https://t.me/livebot?start=link_x"
+
+    asyncio.run(run())
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 

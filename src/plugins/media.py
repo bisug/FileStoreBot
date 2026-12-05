@@ -14,7 +14,12 @@ logger = logging.getLogger(__name__)
 async def _link_buttons(
     client: Client, db, user_id: int, payload: str
 ) -> InlineKeyboardMarkup:
-    bot_link = f"https://t.me/{client.me.username}?start={payload}"
+    username = getattr(client, "bot_username", None)
+    if not username and client.me is not None:
+        username = client.me.username
+    if not username:
+        raise RuntimeError("Bot username unavailable")
+    bot_link = f"https://t.me/{username}?start={payload}"
     buttons = [[InlineKeyboardButton("Bot Link", url=bot_link)]]
     data = await db.get_tool(user_id)
     if data and data.get("api_url") and data.get("api_key"):

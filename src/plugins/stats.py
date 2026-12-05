@@ -48,6 +48,7 @@ async def stats(client: Client, message) -> None:
     await message.reply_text(
         f"**Stats of** {me.mention}:\n\n"
         f"**Ping:** `{ping_ms}ms`\n"
+        f"**Bot ID:** `{me.id}`\n"
         f"**Total Users:** `{users}`\n"
         f"**Uptime:** `{_uptime()}`\n"
         f"**Python:** `{sys.version.split()[0]}`\n"

@@ -8,7 +8,7 @@ def bot_name(me) -> str:
 
 START_TEXT = (
     "Hi {name}!\n\n"
-    "I'm File Store Bot, the perfect place to store your files and videos. "
+    "I'm {bot}, the perfect place to store your files and videos. "
     "With unlimited storage, I'm not just a bot — I'm your next-level storage partner!"
 )
 
@@ -19,7 +19,7 @@ FORCE_MSG = (
 )
 
 TOOLS_TEXT = (
-    "**I am a File Store Bot with an unlimited database where users "
+    "**I am {bot} with an unlimited database where users "
     "can store their media files securely.**\n\n"
     "**Key Features:**\n\n"
     "1. Batch Command (/batch):\n"
