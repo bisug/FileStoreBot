@@ -1,0 +1,44 @@
+{
+  "name": "File Store Bot",
+  "description": "Telegram bot that stores files in a database channel and hands out shareable deep links",
+  "keywords": ["telegram", "bot", "filestore"],
+  "repository": "https://github.com/bisug/FileStoreBot",
+  "stack": "heroku-26",
+  "buildpacks": [
+    {
+      "url": "heroku/python"
+    }
+  ],
+  "env": {
+    "API_ID": {
+      "description": "Telegram API ID from my.telegram.org",
+      "required": true
+    },
+    "API_HASH": {
+      "description": "Telegram API hash from my.telegram.org",
+      "required": true
+    },
+    "BOT_TOKEN": {
+      "description": "Bot token from BotFather",
+      "required": true
+    },
+    "OWNER_ID": {
+      "description": "Your Telegram user ID (admin commands)",
+      "required": true
+    },
+    "MONGO_DB": {
+      "description": "MongoDB connection string; allow 0.0.0.0/0 in Atlas Network Access",
+      "required": true
+    },
+    "START_IMG": {
+      "description": "Optional start photo URL; unset sends text only",
+      "required": false
+    }
+  },
+  "formation": {
+    "worker": {
+      "quantity": 1,
+      "size": "basic"
+    }
+  }
+}

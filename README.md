@@ -65,6 +65,38 @@ from — don't commit it, and don't run two instances with the same session.
 `SIGINT`/`SIGTERM` trigger graceful shutdown (conversations cancelled,
 Telegram client stopped, MongoDB client closed).
 
+## Deploy on Heroku
+
+Stack `heroku-26`, Python from `.python-version` (3.15, latest patch),
+dependencies installed from `uv.lock` by the Python buildpack
+(`uv sync --locked --no-default-groups`).
+
+[![Deploy](https://www.herokucdn.com/deploy/button.svg)](https://www.heroku.com/deploy/?template=https://github.com/bisug/FileStoreBot)
+
+One-click deploy uses `app.json`: it prompts for the config variables
+above and provisions a single `basic` worker dyno (`Procfile`:
+`worker: python -m src`).
+
+Manual deploy:
+
+```bash
+heroku create --stack heroku-26
+heroku config:set API_ID=... API_HASH=... BOT_TOKEN=... OWNER_ID=... MONGO_DB=...
+git push heroku master
+heroku ps:scale worker=1
+heroku logs --tail
+```
+
+Notes:
+
+- Run exactly **one** worker dyno. The Telegram session file lives on the
+  ephemeral dyno filesystem and a second dyno would fight over the same
+  bot session.
+- For MongoDB Atlas, allow `0.0.0.0/0` in Network Access (Heroku dyno IPs
+  are dynamic).
+- Upgrading an existing app: `heroku stack:set heroku-26`, then push again.
+- Dyno restarts send `SIGTERM`; the bot shuts down gracefully.
+
 ## How it works
 
 1. In the Tool Box, set a database channel you administer.
