@@ -181,6 +181,10 @@ uv format
 uv run pytest
 ```
 
+Python 3.15 features in use: PEP 810 lazy imports in the entrypoint
+(Kurigram/PyMongo load only after config validates), `base64` `padded=`
+in the payload codec, and `frozendict` action registries.
+
 ## Troubleshooting
 
 - **"Missing environment variables"** — the listed variables are unset or

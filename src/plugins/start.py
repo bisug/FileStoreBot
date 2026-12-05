@@ -13,6 +13,22 @@ from src.utils.files import deliver_batch, deliver_file
 
 logger = logging.getLogger(__name__)
 
+_SET_ACTIONS = frozendict(
+    database=tools.add_channel,
+    force=tools.add_force_channel,
+    shortener=tools.add_shortener,
+)
+_DELETE_ACTIONS = frozendict(
+    database=tools.delete_channel,
+    force=tools.delete_force_channel,
+    shortener=tools.delete_shortener,
+)
+_VIEW_ACTIONS = frozendict(
+    database=tools.view_channel,
+    force=tools.view_force_channel,
+    shortener=tools.view_shortener,
+)
+
 
 async def _edit_navigation(query, text: str, markup) -> None:
     with contextlib.suppress(MessageNotModified):
@@ -209,22 +225,12 @@ async def handle_callback(client: Client, query) -> None:
         await _edit_navigation(query, texts.SHORTENER_TEXT, _tool_buttons("Shortener"))
     elif data.startswith("set_"):
         task = data.split("_", 1)[1]
-        actions = {
-            "database": tools.add_channel,
-            "force": tools.add_force_channel,
-            "shortener": tools.add_shortener,
-        }
-        if task in actions:
-            await actions[task](client, query, db)
+        if task in _SET_ACTIONS:
+            await _SET_ACTIONS[task](client, query, db)
     elif data.startswith("rmconfirm_"):
         task = data.split("_", 1)[1]
-        actions = {
-            "database": tools.delete_channel,
-            "force": tools.delete_force_channel,
-            "shortener": tools.delete_shortener,
-        }
-        if task in actions:
-            await actions[task](client, query, db)
+        if task in _DELETE_ACTIONS:
+            await _DELETE_ACTIONS[task](client, query, db)
     elif data.startswith("rm_"):
         task = data.split("_", 1)[1]
         if task in ("database", "force", "shortener"):
@@ -235,13 +241,8 @@ async def handle_callback(client: Client, query) -> None:
             )
     elif data.startswith("views_"):
         task = data.split("_", 1)[1]
-        actions = {
-            "database": tools.view_channel,
-            "force": tools.view_force_channel,
-            "shortener": tools.view_shortener,
-        }
-        if task in actions:
-            await actions[task](client, query, db)
+        if task in _VIEW_ACTIONS:
+            await _VIEW_ACTIONS[task](client, query, db)
     elif data.startswith("retry_file#"):
         owner_id, file_id = data.split("#", 1)[1].split("_")
         try:
