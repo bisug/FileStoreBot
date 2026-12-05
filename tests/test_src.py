@@ -242,6 +242,8 @@ def test_conversation_ask_times_out():
 
 
 def test_conversation_second_ask_replaces_first():
+    from src.utils.conversation import ConversationCancelled
+
     async def run():
         manager = ConversationManager()
         client = FakeClient()
@@ -249,7 +251,8 @@ def test_conversation_second_ask_replaces_first():
         await asyncio.sleep(0)
         second = asyncio.create_task(manager.ask(client, 9, 5, "Second?"))
         await asyncio.sleep(0)
-        assert await first is None
+        with pytest.raises(ConversationCancelled):
+            await first
         await manager.handle(client, _fake_message("answer"))
         message = await second
         assert message.text == "answer"
@@ -259,13 +262,66 @@ def test_conversation_second_ask_replaces_first():
 
 
 def test_conversation_cancel_all():
+    from src.utils.conversation import ConversationCancelled
+
     async def run():
         manager = ConversationManager()
         task = asyncio.create_task(manager.ask(FakeClient(), 9, 5, "Link?"))
         await asyncio.sleep(0)
         manager.cancel_all()
-        assert await task is None
+        with pytest.raises(ConversationCancelled):
+            await task
         assert manager._pending == {}
+
+    asyncio.run(run())
+
+
+def test_conversation_cancel_by_key():
+    from src.utils.conversation import ConversationCancelled
+
+    async def run():
+        manager = ConversationManager()
+        task = asyncio.create_task(manager.ask(FakeClient(), 9, 5, "Link?"))
+        await asyncio.sleep(0)
+        assert manager.cancel(9, 6) is False
+        assert manager.cancel(9, 5) is True
+        with pytest.raises(ConversationCancelled):
+            await task
+        assert manager.cancel(9, 5) is False
+
+    asyncio.run(run())
+
+
+def test_add_channel_saves_nothing_when_cancelled():
+    from src.utils.conversation import ConversationCancelled
+    from src.utils.tools import add_channel
+
+    class FakeConversations:
+        async def ask(self, *args):
+            raise ConversationCancelled
+
+    class FakeDB:
+        def __init__(self):
+            self.calls = []
+
+        async def set_channel(self, user_id, channel_id):
+            self.calls.append(channel_id)
+
+    async def run():
+        replies = []
+
+        class FakeMsg:
+            chat = SimpleNamespace(id=9)
+
+            async def reply_text(self, text):
+                replies.append(text)
+
+        query = SimpleNamespace(message=FakeMsg(), from_user=SimpleNamespace(id=5))
+        client = SimpleNamespace(conversations=FakeConversations())
+        db = FakeDB()
+        await add_channel(client, query, db)
+        assert db.calls == []
+        assert replies == []
 
     asyncio.run(run())
 
@@ -834,4 +890,5 @@ def test_plugins_register_handlers():
         "announce",
         "stats",
         "register_user",
+        "cancel_conversation",
     }

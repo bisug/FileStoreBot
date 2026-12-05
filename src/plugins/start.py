@@ -159,6 +159,14 @@ async def start(client: Client, message) -> None:
         await message.reply_text(caption, reply_markup=_home_buttons())
 
 
+@Client.on_message(filters.command("cancel") & filters.private)
+async def cancel_conversation(client: Client, message) -> None:
+    cancelled = client.conversations.cancel(message.chat.id, message.from_user.id)
+    await message.reply_text(
+        "Conversation cancelled." if cancelled else "Nothing to cancel."
+    )
+
+
 @Client.on_callback_query()
 async def handle_callback(client: Client, query) -> None:
     data = query.data or ""

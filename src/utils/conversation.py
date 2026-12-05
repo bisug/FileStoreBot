@@ -8,6 +8,10 @@ if TYPE_CHECKING:
     from pyrogram.types import Message
 
 
+class ConversationCancelled(Exception):
+    """Raised in ask() when the pending conversation is cancelled."""
+
+
 class ConversationManager:
     """One pending reply per (chat, user), resolved by handle()."""
 
@@ -36,11 +40,18 @@ class ConversationManager:
             return None
         except asyncio.CancelledError:
             if future.cancelled() and task is not None and task.cancelling() == 0:
-                return None
+                raise ConversationCancelled from None
             raise
         finally:
             if self._pending.get(key) is future:
                 del self._pending[key]
+
+    def cancel(self, chat_id: int, user_id: int) -> bool:
+        future = self._pending.get((chat_id, user_id))
+        if future is None or future.done():
+            return False
+        future.cancel()
+        return True
 
     def cancel_all(self) -> None:
         for future in self._pending.values():

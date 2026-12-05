@@ -1,6 +1,8 @@
 import html
 from typing import TYPE_CHECKING
 
+from src.utils.conversation import ConversationCancelled
+
 if TYPE_CHECKING:
     from pyrogram import Client
     from pyrogram.types import CallbackQuery
@@ -14,10 +16,14 @@ def parse_chat_id(text: str) -> int | str:
 
 
 async def _ask_text(client: Client, query: CallbackQuery, prompt: str) -> str | None:
+    # "" means the user cancelled with /cancel; callers must not save it.
     conversations = client.conversations  # type: ignore[attr-defined]
-    message = await conversations.ask(
-        client, query.message.chat.id, query.from_user.id, prompt
-    )
+    try:
+        message = await conversations.ask(
+            client, query.message.chat.id, query.from_user.id, prompt
+        )
+    except ConversationCancelled:
+        return ""
     return message.text if message is not None else None
 
 
@@ -35,6 +41,8 @@ async def add_channel(client: Client, query: CallbackQuery, db: Database) -> Non
     )
     if text is None:
         await _no_response(query)
+        return
+    if not text:
         return
     await db.set_channel(query.from_user.id, parse_chat_id(text))
     await query.message.reply_text(
@@ -74,6 +82,8 @@ async def add_force_channel(client: Client, query: CallbackQuery, db: Database) 
     )
     if text is None:
         await _no_response(query)
+        return
+    if not text:
         return
     await db.set_force_channel(query.from_user.id, parse_chat_id(text))
     await query.message.reply_text(
@@ -118,6 +128,8 @@ async def add_shortener(client: Client, query: CallbackQuery, db: Database) -> N
     if api_url is None:
         await _no_response(query)
         return
+    if not api_url:
+        return
     api_key = await _ask_text(
         client,
         query,
@@ -126,6 +138,8 @@ async def add_shortener(client: Client, query: CallbackQuery, db: Database) -> N
     )
     if api_key is None:
         await _no_response(query)
+        return
+    if not api_key:
         return
     await db.set_shortener(query.from_user.id, api_url.strip(), api_key.strip())
     await query.message.reply_text(

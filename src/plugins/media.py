@@ -7,6 +7,7 @@ from pyrogram.errors import FloodWait
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.utils import texts
+from src.utils.conversation import ConversationCancelled
 from src.utils.encode import BATCH_PREFIX, FILE_PREFIX, encode_payload
 from src.utils.files import media_file_id
 from src.utils.shortener import shorten_link
@@ -105,23 +106,29 @@ async def batch(client: Client, message) -> None:
         await message.reply_text(texts.NO_CHANNEL_TEXT)
         return
     conversations = client.conversations
-    start_reply = await conversations.ask(
-        client,
-        message.chat.id,
-        user_id,
-        "<b>Send me the link from where you want to start the batch.</b>",
-    )
+    try:
+        start_reply = await conversations.ask(
+            client,
+            message.chat.id,
+            user_id,
+            "<b>Send me the link from where you want to start the batch.</b>",
+        )
+    except ConversationCancelled:
+        return
     if start_reply is None:
         await message.reply_text(
             "<b>You took too long to respond. Please try again.</b>"
         )
         return
-    end_reply = await conversations.ask(
-        client,
-        message.chat.id,
-        user_id,
-        "<b>Send me the link from where you want to end the batch.</b>",
-    )
+    try:
+        end_reply = await conversations.ask(
+            client,
+            message.chat.id,
+            user_id,
+            "<b>Send me the link from where you want to end the batch.</b>",
+        )
+    except ConversationCancelled:
+        return
     if end_reply is None:
         await message.reply_text(
             "<b>You took too long to respond. Please try again.</b>"
