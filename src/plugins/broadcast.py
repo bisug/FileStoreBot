@@ -1,6 +1,7 @@
 import asyncio
 import logging
 
+from pymongo.errors import PyMongoError
 from pyrogram import Client, filters
 from pyrogram.errors import (
     FloodWait,
@@ -42,17 +43,28 @@ async def _broadcast(client: Client, message, *, forward: bool) -> None:
     status = await message.reply_text("Started broadcasting!")
     done = 0
     failed = 0
-    async for user_id in client.db.iter_user_ids():
-        if await _send(client, user_id, message.reply_to_message, forward):
-            done += 1
-        else:
-            failed += 1
-        await asyncio.sleep(0.1)
+    try:
+        async for user_id in client.db.iter_user_ids():
+            if await _send(client, user_id, message.reply_to_message, forward):
+                done += 1
+            else:
+                failed += 1
+            await asyncio.sleep(0.1)
+    except PyMongoError:
+        logger.exception("Broadcast stopped on database error")
+        try:
+            await status.edit_text("<b>Broadcast stopped</b>: database error.")
+        except Exception:
+            logger.exception("Failed to update broadcast status")
+        return
     text = (
         f"<b>Broadcast complete</b>\n\n<b>Sent to</b> <code>{done}</code> <b>users</b>"
         f"\n\n<b>Failed</b> <code>{failed}</code> <b>users</b>"
     )
-    await status.edit_text(text)
+    try:
+        await status.edit_text(text)
+    except Exception:
+        logger.exception("Failed to update broadcast status")
 
 
 @Client.on_message(filters.command("broadcast") & owner_only)

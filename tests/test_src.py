@@ -646,6 +646,87 @@ def test_deliver_file_retries_floodwait_on_get_messages():
     assert state["sent"]["file_id"] == "FID"
 
 
+def test_stats_degrades_when_count_users_fails():
+    from pymongo.errors import PyMongoError
+
+    from src.plugins.stats import stats
+
+    class FakeDB:
+        async def latency_ms(self):
+            return 1.0
+
+        async def count_users(self):
+            raise PyMongoError("down")
+
+    class FakeClient:
+        def __init__(self):
+            self.me = SimpleNamespace(id=99, mention="@storebot")
+            self.db = FakeDB()
+
+        async def invoke(self, query):
+            return None
+
+    class FakeMessage:
+        text = None
+
+        async def reply_text(self, text):
+            self.text = text
+
+    async def run():
+        message = FakeMessage()
+        await stats(FakeClient(), message)
+        assert "<b>Total Users:</b> <code>n/a</code>" in message.text
+
+    asyncio.run(run())
+
+
+def test_navigation_ignores_message_not_modified():
+    from pyrogram.errors import MessageNotModified
+
+    from src.plugins.start import handle_callback
+
+    class FakeMsg:
+        async def edit_text(self, text, reply_markup=None):
+            raise MessageNotModified("message is not modified")
+
+    async def run():
+        query = SimpleNamespace(
+            data="home_",
+            from_user=SimpleNamespace(id=5, mention="@ada"),
+            message=FakeMsg(),
+        )
+        client = SimpleNamespace(db=SimpleNamespace(), me=None)
+        await handle_callback(client, query)
+
+    asyncio.run(run())
+
+
+def test_start_deliver_failure_replies_error():
+    from src.plugins.start import start
+    from src.utils.encode import FILE_PREFIX, encode_payload
+
+    class BadDB:
+        async def get_tool(self, user_id):
+            raise RuntimeError("db down")
+
+    class FakeMessage:
+        def __init__(self):
+            self.text = f"/start {FILE_PREFIX}{encode_payload(1, 2)}"
+            self.from_user = SimpleNamespace(id=5, first_name="Ada", mention="@ada")
+            self.texts = []
+
+        async def reply_text(self, text, reply_markup=None):
+            self.texts.append(text)
+
+    async def run():
+        message = FakeMessage()
+        client = SimpleNamespace(db=BadDB(), me=None, start_img=None)
+        await start(client, message)
+        assert any("while fetching the file" in t for t in message.texts)
+
+    asyncio.run(run())
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 

@@ -5,6 +5,7 @@ import time
 
 import pymongo
 import pyrogram
+from pymongo.errors import PyMongoError
 from pyrogram import Client, filters, raw
 
 from src.utils.filters import owner_only
@@ -67,13 +68,17 @@ async def stats(client: Client, message) -> None:
         db_ms: float | None = await client.db.latency_ms()
     except RuntimeError:
         db_ms = None
-    users = await client.db.count_users()
+    try:
+        users: int | None = await client.db.count_users()
+    except PyMongoError:
+        logger.exception("Failed to count users")
+        users = None
     await message.reply_text(
         f"<b>Stats of</b> {me.mention}:\n\n"
         f"<b>Telegram Ping:</b> <code>{_format_ms(telegram_ms)}</code>\n"
         f"<b>DB Ping:</b> <code>{_format_ms(db_ms)}</code>\n"
         f"<b>Bot ID:</b> <code>{me.id}</code>\n"
-        f"<b>Total Users:</b> <code>{users}</code>\n"
+        f"<b>Total Users:</b> <code>{users if users is not None else 'n/a'}</code>\n"
         f"<b>Uptime:</b> <code>{_uptime()}</code>\n"
         f"<b>Python:</b> <code>{sys.version.split()[0]}</code>\n"
         f"<b>PyMongo:</b> <code>{pymongo.version}</code>\n"

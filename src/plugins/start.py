@@ -1,7 +1,9 @@
+import contextlib
 import html
 import logging
 
 from pyrogram import Client, filters
+from pyrogram.errors import FloodWait, MessageNotModified
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.utils import texts, tools
@@ -9,6 +11,20 @@ from src.utils.encode import FILE_PREFIX, parse_start_param
 from src.utils.files import deliver_batch, deliver_file
 
 logger = logging.getLogger(__name__)
+
+
+async def _edit_navigation(query, text: str, markup) -> None:
+    with contextlib.suppress(MessageNotModified):
+        await query.message.edit_text(text, reply_markup=markup)
+
+
+async def _answer_safely(query) -> None:
+    try:
+        await query.answer(
+            "Failed to fetch the file. Please try again.", show_alert=True
+        )
+    except Exception:
+        logger.debug("Failed to answer callback query", exc_info=True)
 
 
 def _self_name(client: Client) -> str:
@@ -79,6 +95,15 @@ async def start(client: Client, message) -> None:
                 )
         except ValueError, IndexError:
             await message.reply_text("<b>Invalid link.</b>")
+        except FloodWait as exc:
+            await message.reply_text(
+                f"Telegram rate limit. Please try again in {exc.value}s."
+            )
+        except Exception:
+            logger.exception("Failed to deliver file from deep link")
+            await message.reply_text(
+                "<b>Error</b> while fetching the file. Please try again later."
+            )
         return
     caption = texts.START_TEXT.format(
         name=html.escape(message.from_user.first_name or ""),
@@ -102,29 +127,23 @@ async def handle_callback(client: Client, query) -> None:
     data = query.data or ""
     db = client.db
     if data == "home_":
-        await query.message.edit_text(
+        await _edit_navigation(
+            query,
             texts.START_TEXT.format(
                 name=query.from_user.mention, bot=_self_name(client)
             ),
-            reply_markup=_home_buttons(),
+            _home_buttons(),
         )
     elif data == "tools_":
-        await query.message.edit_text(
-            texts.TOOLS_TEXT.format(bot=_self_name(client)),
-            reply_markup=_tools_buttons(),
+        await _edit_navigation(
+            query, texts.TOOLS_TEXT.format(bot=_self_name(client)), _tools_buttons()
         )
     elif data == "database_":
-        await query.message.edit_text(
-            texts.DATABASE_TEXT, reply_markup=_tool_buttons("Database")
-        )
+        await _edit_navigation(query, texts.DATABASE_TEXT, _tool_buttons("Database"))
     elif data == "force_":
-        await query.message.edit_text(
-            texts.FORCE_TEXT, reply_markup=_tool_buttons("Force")
-        )
+        await _edit_navigation(query, texts.FORCE_TEXT, _tool_buttons("Force"))
     elif data == "shortener_":
-        await query.message.edit_text(
-            texts.SHORTENER_TEXT, reply_markup=_tool_buttons("Shortener")
-        )
+        await _edit_navigation(query, texts.SHORTENER_TEXT, _tool_buttons("Shortener"))
     elif data.startswith("set_"):
         task = data.split("_", 1)[1]
         actions = {
@@ -154,27 +173,35 @@ async def handle_callback(client: Client, query) -> None:
             await actions[task](client, query, db)
     elif data.startswith("retry_file#"):
         owner_id, file_id = data.split("#", 1)[1].split("_")
-        await deliver_file(
-            client,
-            db,
-            owner_id=int(owner_id),
-            file_id=int(file_id),
-            sender_id=query.from_user.id,
-            sender_name=query.from_user.mention,
-            reply_target=query.message,
-        )
+        try:
+            await deliver_file(
+                client,
+                db,
+                owner_id=int(owner_id),
+                file_id=int(file_id),
+                sender_id=query.from_user.id,
+                sender_name=query.from_user.mention,
+                reply_target=query.message,
+            )
+        except Exception:
+            logger.exception("Retry file delivery failed")
+            await _answer_safely(query)
     elif data.startswith("retry_batch#"):
         owner_id, start_id, last_id = data.split("#", 1)[1].split("_")
-        await deliver_batch(
-            client,
-            db,
-            owner_id=int(owner_id),
-            start_id=int(start_id),
-            last_id=int(last_id),
-            sender_id=query.from_user.id,
-            sender_name=query.from_user.mention,
-            reply_target=query.message,
-        )
+        try:
+            await deliver_batch(
+                client,
+                db,
+                owner_id=int(owner_id),
+                start_id=int(start_id),
+                last_id=int(last_id),
+                sender_id=query.from_user.id,
+                sender_name=query.from_user.mention,
+                reply_target=query.message,
+            )
+        except Exception:
+            logger.exception("Retry batch delivery failed")
+            await _answer_safely(query)
     elif data == "close_data":
         try:
             await query.message.delete()
