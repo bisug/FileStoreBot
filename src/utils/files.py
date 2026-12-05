@@ -41,6 +41,7 @@ async def _force_gate(
     except UserNotParticipant:
         member = None
     except Exception:
+        logger.exception("Failed to check force channel membership")
         member = None
     if member is not None and member.status == ChatMemberStatus.BANNED:
         await reply_target.reply_text("Sorry, you are banned from using me.")

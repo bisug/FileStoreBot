@@ -176,6 +176,35 @@ def test_conversation_ask_times_out():
     asyncio.run(run())
 
 
+def test_conversation_second_ask_replaces_first():
+    async def run():
+        manager = ConversationManager()
+        client = FakeClient()
+        first = asyncio.create_task(manager.ask(client, 9, 5, "First?"))
+        await asyncio.sleep(0)
+        second = asyncio.create_task(manager.ask(client, 9, 5, "Second?"))
+        await asyncio.sleep(0)
+        assert await first is None
+        await manager.handle(client, _fake_message("answer"))
+        message = await second
+        assert message.text == "answer"
+        assert manager._pending == {}
+
+    asyncio.run(run())
+
+
+def test_conversation_cancel_all():
+    async def run():
+        manager = ConversationManager()
+        task = asyncio.create_task(manager.ask(FakeClient(), 9, 5, "Link?"))
+        await asyncio.sleep(0)
+        manager.cancel_all()
+        assert await task is None
+        assert manager._pending == {}
+
+    asyncio.run(run())
+
+
 def test_conversation_ignores_commands_and_other_users():
     async def run():
         manager = ConversationManager()
