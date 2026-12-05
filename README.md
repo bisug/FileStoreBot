@@ -170,7 +170,6 @@ src/
     telegram.py        FloodWait retry helper
     filters.py         owner-only filter
     texts.py           message templates (HTML)
-tests/
 ```
 
 ## Development
@@ -178,7 +177,6 @@ tests/
 ```bash
 uv run ruff check --fix .
 uv format
-uv run pytest
 ```
 
 Python 3.15 features in use: PEP 810 lazy imports in the entrypoint

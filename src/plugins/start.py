@@ -276,8 +276,3 @@ async def handle_callback(client: Client, query) -> None:
         except Exception:
             logger.exception("Retry batch delivery failed")
             await _answer_safely(query)
-    elif data == "close_data":
-        try:
-            await query.message.delete()
-        except Exception:
-            logger.exception("Failed to delete message")

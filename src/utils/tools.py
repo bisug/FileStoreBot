@@ -1,6 +1,8 @@
 import html
 from typing import TYPE_CHECKING
 
+from pyrogram.errors import FloodWait
+
 from src.utils.conversation import ConversationCancelled
 
 if TYPE_CHECKING:
@@ -23,6 +25,11 @@ async def _ask_text(client: Client, query: CallbackQuery, prompt: str) -> str | 
             client, query.message.chat.id, query.from_user.id, prompt
         )
     except ConversationCancelled:
+        return ""
+    except FloodWait as exc:
+        await query.message.reply_text(
+            f"Telegram rate limit. Please try again in {exc.value}s."
+        )
         return ""
     return message.text if message is not None else None
 

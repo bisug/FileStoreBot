@@ -115,6 +115,11 @@ async def batch(client: Client, message) -> None:
         )
     except ConversationCancelled:
         return
+    except FloodWait as exc:
+        await message.reply_text(
+            f"Telegram rate limit. Please try again in {exc.value}s."
+        )
+        return
     if start_reply is None:
         await message.reply_text(
             "<b>You took too long to respond. Please try again.</b>"
@@ -129,6 +134,11 @@ async def batch(client: Client, message) -> None:
         )
     except ConversationCancelled:
         return
+    except FloodWait as exc:
+        await message.reply_text(
+            f"Telegram rate limit. Please try again in {exc.value}s."
+        )
+        return
     if end_reply is None:
         await message.reply_text(
             "<b>You took too long to respond. Please try again.</b>"
@@ -141,5 +151,12 @@ async def batch(client: Client, message) -> None:
         await message.reply_text("<b>Invalid link. Please try again.</b>")
         return
     payload = BATCH_PREFIX + encode_payload(user_id, start_id, last_id)
-    buttons = await _link_buttons(client, db, user_id, payload)
+    try:
+        buttons = await _link_buttons(client, db, user_id, payload)
+    except Exception:
+        logger.exception("Failed to generate batch link")
+        await message.reply_text(
+            "<b>Error</b> while generating the link. Please try again later."
+        )
+        return
     await message.reply_text(texts.POST_TEXT, reply_markup=buttons)
