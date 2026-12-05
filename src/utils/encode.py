@@ -6,12 +6,11 @@ BATCH_PREFIX = "batchlink_"
 
 def encode_payload(*parts: str | int) -> str:
     raw = "_".join(str(part) for part in parts)
-    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+    return base64.urlsafe_b64encode(raw.encode(), padded=False).decode()
 
 
 def decode_payload(payload: str) -> tuple[str, ...]:
-    padded = payload + "=" * (-len(payload) % 4)
-    decoded = base64.urlsafe_b64decode(padded.encode()).decode()
+    decoded = base64.urlsafe_b64decode(payload, padded=False).decode()
     return tuple(decoded.split("_"))
 
 
