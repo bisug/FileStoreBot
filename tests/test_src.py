@@ -49,6 +49,9 @@ def test_config_from_env():
     config = Config.from_env(GOOD_ENV)
     assert config.api_id == 123
     assert config.owner_id == 42
+    assert config.start_img is None
+    with_img = Config.from_env({**GOOD_ENV, "START_IMG": "https://example.com/s.jpg"})
+    assert with_img.start_img == "https://example.com/s.jpg"
 
 
 def test_config_missing_and_invalid():
@@ -185,6 +188,47 @@ def test_conversation_ignores_commands_and_other_users():
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+
+    asyncio.run(run())
+
+
+class FakeStartMessage:
+    def __init__(self):
+        self.text = "/start"
+        self.from_user = SimpleNamespace(
+            id=5, first_name="Ada", mention="<a href='x'>Ada</a>"
+        )
+        self.photos = []
+        self.texts = []
+
+    async def reply_photo(self, photo, caption=None, reply_markup=None):
+        self.photos.append((photo, caption))
+
+    async def reply_text(self, text, reply_markup=None):
+        self.texts.append(text)
+
+
+def test_start_sends_text_without_start_img():
+    from src.plugins.start import start
+
+    async def run():
+        message = FakeStartMessage()
+        await start(SimpleNamespace(start_img=None), message)
+        assert message.photos == []
+        assert message.texts and "Ada" in message.texts[0]
+
+    asyncio.run(run())
+
+
+def test_start_sends_photo_with_start_img():
+    from src.plugins.start import start
+
+    async def run():
+        message = FakeStartMessage()
+        client = SimpleNamespace(start_img="https://example.com/s.jpg")
+        await start(client, message)
+        assert message.texts == []
+        assert message.photos[0][0] == "https://example.com/s.jpg"
 
     asyncio.run(run())
 

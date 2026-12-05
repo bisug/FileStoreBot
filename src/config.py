@@ -10,6 +10,7 @@ class Config:
     bot_token: str
     owner_id: int
     mongo_db: str
+    start_img: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Config:
@@ -29,4 +30,5 @@ class Config:
             bot_token=source["BOT_TOKEN"],
             owner_id=owner_id,
             mongo_db=source["MONGO_DB"],
+            start_img=source.get("START_IMG") or None,
         )

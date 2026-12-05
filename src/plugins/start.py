@@ -73,7 +73,17 @@ async def start(client: Client, message) -> None:
             await message.reply_text("**Invalid link.**")
         return
     caption = texts.START_TEXT.format(name=message.from_user.first_name)
-    await message.reply_text(caption, reply_markup=_home_buttons())
+    start_img = getattr(client, "start_img", None)
+    if not start_img:
+        await message.reply_text(caption, reply_markup=_home_buttons())
+        return
+    try:
+        await message.reply_photo(
+            start_img, caption=caption, reply_markup=_home_buttons()
+        )
+    except Exception:
+        logger.exception("Failed to send start photo, falling back to text")
+        await message.reply_text(caption, reply_markup=_home_buttons())
 
 
 @Client.on_callback_query()

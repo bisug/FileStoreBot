@@ -23,6 +23,7 @@ def create_app(config: Config) -> tuple[Client, Database]:
     conversations = ConversationManager()
     app.db = database
     app.owner_id = config.owner_id
+    app.start_img = config.start_img
     app.conversations = conversations
     app.add_handler(
         MessageHandler(conversations.handle, filters.private & filters.text),

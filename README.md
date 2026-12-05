@@ -30,7 +30,7 @@ uv sync
 cp .env.example .env
 ```
 
-Fill `.env` (all values required):
+Fill `.env` (all values required except `START_IMG`):
 
 | Variable     | Description                                  |
 |--------------|----------------------------------------------|
@@ -39,6 +39,7 @@ Fill `.env` (all values required):
 | `BOT_TOKEN`  | Bot token from BotFather                     |
 | `OWNER_ID`   | Your Telegram user ID (admin commands)       |
 | `MONGO_DB`   | MongoDB connection string                    |
+| `START_IMG`  | Optional start photo URL; unset sends text only |
 
 Export the variables, then run:
 
