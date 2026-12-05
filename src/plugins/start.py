@@ -76,7 +76,7 @@ async def start(client: Client, message) -> None:
                     reply_target=message,
                 )
         except ValueError, IndexError:
-            await message.reply_text("**Invalid link.**")
+            await message.reply_text("<b>Invalid link.</b>")
         return
     caption = texts.START_TEXT.format(
         name=message.from_user.first_name, bot=_self_name(client)

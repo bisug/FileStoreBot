@@ -22,7 +22,7 @@ async def _ask_text(client: Client, query: CallbackQuery, prompt: str) -> str | 
 
 async def _no_response(query: CallbackQuery) -> None:
     await query.message.reply_text(
-        "**You took too long to respond. Please try again.**"
+        "<b>You took too long to respond. Please try again.</b>"
     )
 
 
@@ -37,8 +37,8 @@ async def add_channel(client: Client, query: CallbackQuery, db: Database) -> Non
         return
     await db.set_channel(query.from_user.id, parse_chat_id(text))
     await query.message.reply_text(
-        "**Successfully set your channel ID as a database "
-        "where your media will be stored.**"
+        "<b>Successfully set your channel ID as a database "
+        "where your media will be stored.</b>"
     )
 
 
@@ -57,8 +57,9 @@ async def view_channel(client: Client, query: CallbackQuery, db: Database) -> No
     data = await db.get_tool(query.from_user.id)
     if data and data.get("channel_id"):
         await query.message.reply_text(
-            "**Here is your channel ID. All your data will be stored in this channel.**"
-            f"\n\n• `{data['channel_id']}`"
+            "<b>Here is your channel ID. "
+            "All your data will be stored in this channel.</b>"
+            f"\n\n• <code>{data['channel_id']}</code>"
         )
     else:
         await query.answer("You haven't set any channel ID!", show_alert=True)
@@ -75,8 +76,8 @@ async def add_force_channel(client: Client, query: CallbackQuery, db: Database) 
         return
     await db.set_force_channel(query.from_user.id, parse_chat_id(text))
     await query.message.reply_text(
-        "**Successfully set your force channel ID, where users will be "
-        "required to join before they can use the bot.**"
+        "<b>Successfully set your force channel ID, where users will be "
+        "required to join before they can use the bot.</b>"
     )
 
 
@@ -99,8 +100,9 @@ async def view_force_channel(
     data = await db.get_tool(query.from_user.id)
     if data and data.get("force_channel"):
         await query.message.reply_text(
-            "**Here is your force channel ID, where users will be required "
-            f"to join before they can use the bot.**\n\n• `{data['force_channel']}`"
+            "<b>Here is your force channel ID, where users will be required "
+            f"to join before they can use the bot.</b>"
+            f"\n\n• <code>{data['force_channel']}</code>"
         )
     else:
         await query.answer("You haven't set any force channel ID!", show_alert=True)
@@ -110,7 +112,7 @@ async def add_shortener(client: Client, query: CallbackQuery, db: Database) -> N
     api_url = await _ask_text(
         client,
         query,
-        "**Send me your shortener api url**\n**Example**: `https://example.com/api?`",
+        "<b>Send me your shortener api url</b>\n<b>Example</b>: <code>https://example.com/api?</code>",
     )
     if api_url is None:
         await _no_response(query)
@@ -118,14 +120,16 @@ async def add_shortener(client: Client, query: CallbackQuery, db: Database) -> N
     api_key = await _ask_text(
         client,
         query,
-        "**Now send me your shortener api key**\n"
-        "**Example**: `818290dbdf8330715f3537ccdaddd064c5dc5530`",
+        "<b>Now send me your shortener api key</b>\n"
+        "<b>Example</b>: <code>818290dbdf8330715f3537ccdaddd064c5dc5530</code>",
     )
     if api_key is None:
         await _no_response(query)
         return
     await db.set_shortener(query.from_user.id, api_url.strip(), api_key.strip())
-    await query.message.reply_text("**Successfully set your shortener url and key.**")
+    await query.message.reply_text(
+        "<b>Successfully set your shortener url and key.</b>"
+    )
 
 
 async def delete_shortener(client: Client, query: CallbackQuery, db: Database) -> None:
@@ -145,8 +149,9 @@ async def view_shortener(client: Client, query: CallbackQuery, db: Database) -> 
     data = await db.get_tool(query.from_user.id)
     if data and data.get("api_url") and data.get("api_key"):
         await query.message.reply_text(
-            f"**Here is your shortener url and key:**\n\n"
-            f"**Api Url**: `{data['api_url']}`\n**Api Key**: `{data['api_key']}`"
+            f"<b>Here is your shortener url and key:</b>\n\n"
+            f"<b>Api Url</b>: <code>{data['api_url']}</code>\n"
+            f"<b>Api Key</b>: <code>{data['api_key']}</code>"
         )
     else:
         await query.answer(

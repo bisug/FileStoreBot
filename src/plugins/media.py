@@ -57,7 +57,7 @@ async def watcher(client: Client, message) -> None:
         await status.edit_text(texts.POST_TEXT, reply_markup=buttons)
     except Exception as exc:
         logger.exception("Failed to store media")
-        await status.edit_text(f"**Error**: {exc}")
+        await status.edit_text(f"<b>Error</b>: {exc}")
 
 
 def _message_id_from_link(text: str) -> int:
@@ -77,25 +77,29 @@ async def batch(client: Client, message) -> None:
         client,
         message.chat.id,
         user_id,
-        "**Send me the link from where you want to start the batch.**",
+        "<b>Send me the link from where you want to start the batch.</b>",
     )
     if start_reply is None:
-        await message.reply_text("**You took too long to respond. Please try again.**")
+        await message.reply_text(
+            "<b>You took too long to respond. Please try again.</b>"
+        )
         return
     end_reply = await conversations.ask(
         client,
         message.chat.id,
         user_id,
-        "**Send me the link from where you want to end the batch.**",
+        "<b>Send me the link from where you want to end the batch.</b>",
     )
     if end_reply is None:
-        await message.reply_text("**You took too long to respond. Please try again.**")
+        await message.reply_text(
+            "<b>You took too long to respond. Please try again.</b>"
+        )
         return
     try:
         start_id = _message_id_from_link(start_reply.text or "")
         last_id = _message_id_from_link(end_reply.text or "")
     except ValueError:
-        await message.reply_text("**Invalid link. Please try again.**")
+        await message.reply_text("<b>Invalid link. Please try again.</b>")
         return
     payload = BATCH_PREFIX + encode_payload(user_id, start_id, last_id)
     buttons = await _link_buttons(client, db, user_id, payload)

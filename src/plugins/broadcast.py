@@ -52,8 +52,8 @@ async def _broadcast(client: Client, message, *, forward: bool) -> None:
             failed += 1
         await asyncio.sleep(0.1)
     text = (
-        f"**Broadcast complete**\n\n**Sent to** `{done}` **users**"
-        f"\n\n**Failed** `{failed}` **users**"
+        f"<b>Broadcast complete</b>\n\n<b>Sent to</b> <code>{done}</code> <b>users</b>"
+        f"\n\n<b>Failed</b> <code>{failed}</code> <b>users</b>"
     )
     await status.edit_text(text)
 

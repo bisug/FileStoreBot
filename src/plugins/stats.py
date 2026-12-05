@@ -69,13 +69,13 @@ async def stats(client: Client, message) -> None:
         db_ms = None
     users = await client.db.count_users()
     await message.reply_text(
-        f"**Stats of** {me.mention}:\n\n"
-        f"**Telegram Ping:** `{_format_ms(telegram_ms)}`\n"
-        f"**DB Ping:** `{_format_ms(db_ms)}`\n"
-        f"**Bot ID:** `{me.id}`\n"
-        f"**Total Users:** `{users}`\n"
-        f"**Uptime:** `{_uptime()}`\n"
-        f"**Python:** `{sys.version.split()[0]}`\n"
-        f"**PyMongo:** `{pymongo.version}`\n"
-        f"**Kurigram:** `{pyrogram.__version__}`"
+        f"<b>Stats of</b> {me.mention}:\n\n"
+        f"<b>Telegram Ping:</b> <code>{_format_ms(telegram_ms)}</code>\n"
+        f"<b>DB Ping:</b> <code>{_format_ms(db_ms)}</code>\n"
+        f"<b>Bot ID:</b> <code>{me.id}</code>\n"
+        f"<b>Total Users:</b> <code>{users}</code>\n"
+        f"<b>Uptime:</b> <code>{_uptime()}</code>\n"
+        f"<b>Python:</b> <code>{sys.version.split()[0]}</code>\n"
+        f"<b>PyMongo:</b> <code>{pymongo.version}</code>\n"
+        f"<b>Kurigram:</b> <code>{pyrogram.__version__}</code>"
     )

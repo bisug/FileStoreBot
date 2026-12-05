@@ -504,10 +504,10 @@ def test_stats_reports_telegram_and_db_latency():
         message = FakeMessage()
         await stats(client, message)
         assert client.pings == 5
-        assert "**Telegram Ping:**" in message.text
-        assert "**DB Ping:** `12.3ms`" in message.text
-        assert "**Bot ID:** `99`" in message.text
-        assert "**Total Users:** `7`" in message.text
+        assert "<b>Telegram Ping:</b>" in message.text
+        assert "<b>DB Ping:</b> <code>12.3ms</code>" in message.text
+        assert "<b>Bot ID:</b> <code>99</code>" in message.text
+        assert "<b>Total Users:</b> <code>7</code>" in message.text
 
     asyncio.run(run())
 
