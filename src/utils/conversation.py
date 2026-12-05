@@ -1,6 +1,8 @@
 import asyncio
 from typing import TYPE_CHECKING
 
+from src.utils.telegram import call_with_flood_retry
+
 if TYPE_CHECKING:
     from pyrogram import Client
     from pyrogram.types import Message
@@ -28,7 +30,7 @@ class ConversationManager:
         self._pending[key] = future
         task = asyncio.current_task()
         try:
-            await client.send_message(chat_id, prompt)
+            await call_with_flood_retry(lambda: client.send_message(chat_id, prompt))
             return await asyncio.wait_for(future, timeout_seconds)
         except TimeoutError:
             return None

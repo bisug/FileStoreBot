@@ -567,6 +567,85 @@ def test_deliver_file_preserves_caption_entities():
     assert sent["caption_entities"] == ["ENT"]
 
 
+def test_flood_retry_succeeds_after_wait():
+    from pyrogram.errors import FloodWait
+
+    from src.utils.telegram import call_with_flood_retry
+
+    calls = []
+
+    async def factory():
+        calls.append(1)
+        if len(calls) == 1:
+            raise FloodWait(0)
+        return 42
+
+    assert asyncio.run(call_with_flood_retry(factory)) == 42
+    assert len(calls) == 2
+
+
+def test_flood_retry_exhausted_raises():
+    from pyrogram.errors import FloodWait
+
+    from src.utils.telegram import call_with_flood_retry
+
+    calls = []
+
+    async def factory():
+        calls.append(1)
+        raise FloodWait(0)
+
+    with pytest.raises(FloodWait):
+        asyncio.run(call_with_flood_retry(factory))
+    assert len(calls) == 2
+
+
+def test_deliver_file_retries_floodwait_on_get_messages():
+    from pyrogram.errors import FloodWait
+
+    from src.utils.files import deliver_file
+
+    state = {"gets": 0, "sent": None}
+
+    class FakeDB:
+        async def get_tool(self, user_id):
+            return {"channel_id": -100}
+
+    class FakeClient:
+        async def get_messages(self, chat_id, message_id):
+            state["gets"] += 1
+            if state["gets"] == 1:
+                raise FloodWait(0)
+            return SimpleNamespace(
+                video=SimpleNamespace(file_id="FID"),
+                document=None,
+                caption="cap",
+                caption_entities=[],
+            )
+
+        async def send_cached_media(self, **kwargs):
+            state["sent"] = kwargs
+
+    class FakeTarget:
+        async def reply_text(self, *args, **kwargs):
+            raise AssertionError("no reply expected")
+
+    async def run():
+        await deliver_file(
+            FakeClient(),
+            FakeDB(),
+            owner_id=1,
+            file_id=2,
+            sender_id=5,
+            sender_name="x",
+            reply_target=FakeTarget(),
+        )
+
+    asyncio.run(run())
+    assert state["gets"] == 2
+    assert state["sent"]["file_id"] == "FID"
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 

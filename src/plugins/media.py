@@ -2,12 +2,14 @@ import html
 import logging
 
 from pyrogram import Client, filters
+from pyrogram.errors import FloodWait
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.utils import texts
 from src.utils.encode import BATCH_PREFIX, FILE_PREFIX, encode_payload
 from src.utils.files import media_file_id
 from src.utils.shortener import shorten_link
+from src.utils.telegram import call_with_flood_retry
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +51,10 @@ async def watcher(client: Client, message) -> None:
         if not file_id:
             await status.edit_text("This media type is not supported!")
             return
-        post = await client.send_cached_media(
-            chat_id=data["channel_id"], file_id=file_id, caption="waiting...."
+        post = await call_with_flood_retry(
+            lambda: client.send_cached_media(
+                chat_id=data["channel_id"], file_id=file_id, caption="waiting...."
+            )
         )
         payload = FILE_PREFIX + encode_payload(user_id, post.id)
         buttons = await _link_buttons(client, db, user_id, payload)
@@ -60,6 +64,11 @@ async def watcher(client: Client, message) -> None:
             reply_markup=buttons,
         )
         await status.edit_text(texts.POST_TEXT, reply_markup=buttons)
+    except FloodWait as exc:
+        logger.warning("Store media flood wait exhausted")
+        await status.edit_text(
+            f"Telegram rate limit. Please try again in {exc.value}s."
+        )
     except Exception as exc:
         logger.exception("Failed to store media")
         await status.edit_text(f"<b>Error</b>: {html.escape(str(exc))}")

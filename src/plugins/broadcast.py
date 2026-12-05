@@ -10,26 +10,23 @@ from pyrogram.errors import (
 )
 
 from src.utils.filters import owner_only
+from src.utils.telegram import call_with_flood_retry
 
 logger = logging.getLogger(__name__)
 
 
 async def _send(client: Client, user_id: int, source, forward: bool) -> bool:
-    try:
+    async def send() -> None:
         if forward:
             await source.forward(chat_id=user_id)
         else:
             await source.copy(chat_id=user_id)
-    except FloodWait as exc:
-        await asyncio.sleep(exc.value)
-        try:
-            if forward:
-                await source.forward(chat_id=user_id)
-            else:
-                await source.copy(chat_id=user_id)
-        except Exception:
-            logger.exception("Broadcast retry failed for %s", user_id)
-            return False
+
+    try:
+        await call_with_flood_retry(send)
+    except FloodWait:
+        logger.warning("Broadcast flood wait exhausted for %s", user_id)
+        return False
     except InputUserDeactivated, UserIsBlocked, PeerIdInvalid:
         return False
     except Exception:

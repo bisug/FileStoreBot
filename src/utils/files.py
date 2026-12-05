@@ -3,10 +3,11 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from pyrogram.enums import ChatMemberStatus
-from pyrogram.errors import UserNotParticipant
+from pyrogram.errors import FloodWait, MessageIdInvalid, UserNotParticipant
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.utils import texts
+from src.utils.telegram import call_with_flood_retry
 
 if TYPE_CHECKING:
     from pyrogram import Client
@@ -47,7 +48,9 @@ async def _force_gate(
         await reply_target.reply_text("Sorry, you are banned from using me.")
         return False
     if member is None:
-        invite = await client.create_chat_invite_link(force_channel)
+        invite = await call_with_flood_retry(
+            lambda: client.create_chat_invite_link(force_channel)
+        )
         buttons = InlineKeyboardMarkup(
             [
                 [InlineKeyboardButton("Join Update Channel", url=invite.invite_link)],
@@ -105,7 +108,17 @@ async def deliver_file(
     channel_id = await _database_channel(client, db, owner_id, reply_target)
     if channel_id is None:
         return
-    message = await client.get_messages(channel_id, file_id)
+    try:
+        message = await call_with_flood_retry(
+            lambda: client.get_messages(channel_id, file_id)
+        )
+    except FloodWait as exc:
+        await reply_target.reply_text(
+            f"Telegram rate limit. Please try again in {exc.value}s."
+        )
+        return
+    except MessageIdInvalid:
+        message = None
     if message is None or isinstance(message, list):
         await reply_target.reply_text(
             "<i>Unsupported media type. Please contact the provider for help.</i>"
@@ -117,12 +130,19 @@ async def deliver_file(
             "<i>Unsupported media type. Please contact the provider for help.</i>"
         )
         return
-    await client.send_cached_media(
-        chat_id=sender_id,
-        file_id=cached_id,
-        caption=message.caption or "",
-        caption_entities=message.caption_entities,
-    )
+    try:
+        await call_with_flood_retry(
+            lambda: client.send_cached_media(
+                chat_id=sender_id,
+                file_id=cached_id,
+                caption=message.caption or "",
+                caption_entities=message.caption_entities,
+            )
+        )
+    except FloodWait as exc:
+        await reply_target.reply_text(
+            f"Telegram rate limit. Please try again in {exc.value}s."
+        )
 
 
 async def deliver_batch(
@@ -146,18 +166,25 @@ async def deliver_batch(
         return
     for current_id in range(start_id, last_id + 1):
         try:
-            message = await client.get_messages(channel_id, current_id)
+            message = await call_with_flood_retry(
+                lambda cid=current_id: client.get_messages(channel_id, cid)
+            )
             if message is None or isinstance(message, list):
                 continue
             cached_id = media_file_id(message)
             if not cached_id:
                 continue
-            await client.send_cached_media(
-                chat_id=sender_id,
-                file_id=cached_id,
-                caption=message.caption or "",
-                caption_entities=message.caption_entities,
+            await call_with_flood_retry(
+                lambda cached=cached_id, msg=message: client.send_cached_media(
+                    chat_id=sender_id,
+                    file_id=cached,
+                    caption=msg.caption or "",
+                    caption_entities=msg.caption_entities,
+                )
             )
+        except FloodWait:
+            logger.warning("Batch flood wait exhausted at file %s", current_id)
+            continue
         except Exception:
             logger.exception("Failed to deliver file %s", current_id)
             continue
