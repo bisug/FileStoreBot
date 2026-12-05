@@ -54,8 +54,8 @@ Or use the installed console script: `uv run file-store-bot`.
 | Command                    | Who   | Description                              |
 |----------------------------|-------|------------------------------------------|
 | `/start`                   | any   | Welcome message and Tool Box menu        |
-| `/start link_<link>`    | any   | Receive the stored file                  |
-| `/start batchlink_<link>`   | any   | Receive every file in the batch range    |
+| `/start link_<link>`       | any   | Receive the stored file                  |
+| `/start batchlink_<link>`  | any   | Receive every file in the batch range    |
 | `/batch`                   | any   | Create a batch link from two messages    |
 | send video or document     | any   | Store it in your database channel        |
 | `/broadcast` (reply)       | owner | Copy a message to all registered users   |

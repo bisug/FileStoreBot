@@ -4,7 +4,7 @@ from pyrogram import Client, filters
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.utils import texts, tools
-from src.utils.encode import parse_start_param
+from src.utils.encode import FILE_PREFIX, parse_start_param
 from src.utils.files import deliver_batch, deliver_file
 
 logger = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ async def start(client: Client, message) -> None:
     if parsed is not None:
         prefix, parts = parsed
         try:
-            if prefix == "link_":
+            if prefix == FILE_PREFIX:
                 await deliver_file(
                     client,
                     client.db,

@@ -7,7 +7,13 @@ from src.config import Config
 from src.database.mongo import Database
 from src.utils import shortener
 from src.utils.conversation import ConversationManager
-from src.utils.encode import decode_payload, encode_payload, parse_start_param
+from src.utils.encode import (
+    BATCH_PREFIX,
+    FILE_PREFIX,
+    decode_payload,
+    encode_payload,
+    parse_start_param,
+)
 from src.utils.tools import parse_chat_id
 
 GOOD_ENV = {
@@ -27,10 +33,13 @@ def test_encode_round_trip():
 
 def test_parse_start_param():
     payload = encode_payload(7, 8)
-    assert parse_start_param(f"/start link_{payload}") == ("link_", ("7", "8"))
+    assert parse_start_param(f"/start {FILE_PREFIX}{payload}") == (
+        FILE_PREFIX,
+        ("7", "8"),
+    )
     payload = encode_payload(7, 8, 9)
-    assert parse_start_param(f"/start batchlink_{payload}") == (
-        "batchlink_",
+    assert parse_start_param(f"/start {BATCH_PREFIX}{payload}") == (
+        BATCH_PREFIX,
         ("7", "8", "9"),
     )
     assert parse_start_param("/start hello") is None

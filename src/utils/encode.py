@@ -1,5 +1,8 @@
 import base64
 
+FILE_PREFIX = "link_"
+BATCH_PREFIX = "batchlink_"
+
 
 def encode_payload(*parts: str | int) -> str:
     raw = "_".join(str(part) for part in parts)
@@ -13,7 +16,7 @@ def decode_payload(payload: str) -> tuple[str, ...]:
 
 
 def parse_start_param(text: str) -> tuple[str, tuple[str, ...]] | None:
-    for prefix in ("link_", "batchlink_"):
+    for prefix in (FILE_PREFIX, BATCH_PREFIX):
         marker = f"/start {prefix}"
         if text.startswith(marker):
             return prefix, decode_payload(text[len(marker) :].strip())

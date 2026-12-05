@@ -6,7 +6,7 @@ import urllib.request
 
 
 def _get_json(url: str) -> dict:
-    request = urllib.request.Request(url, headers={})
+    request = urllib.request.Request(url)
     with urllib.request.urlopen(request, timeout=10) as response:
         return json.loads(response.read().decode())
 

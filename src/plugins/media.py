@@ -4,7 +4,7 @@ from pyrogram import Client, filters
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.utils import texts
-from src.utils.encode import encode_payload
+from src.utils.encode import BATCH_PREFIX, FILE_PREFIX, encode_payload
 from src.utils.files import media_file_id
 from src.utils.shortener import shorten_link
 
@@ -46,7 +46,7 @@ async def watcher(client: Client, message) -> None:
         post = await client.send_cached_media(
             chat_id=data["channel_id"], file_id=file_id, caption="waiting...."
         )
-        payload = "link_" + encode_payload(user_id, post.id)
+        payload = FILE_PREFIX + encode_payload(user_id, post.id)
         buttons = await _link_buttons(client, db, user_id, payload)
         await post.edit_caption(message.caption or "", reply_markup=buttons)
         await status.edit_text(texts.POST_TEXT, reply_markup=buttons)
@@ -92,6 +92,6 @@ async def batch(client: Client, message) -> None:
     except ValueError:
         await message.reply_text("**Invalid link. Please try again.**")
         return
-    payload = "batchlink_" + encode_payload(user_id, start_id, last_id)
+    payload = BATCH_PREFIX + encode_payload(user_id, start_id, last_id)
     buttons = await _link_buttons(client, db, user_id, payload)
     await message.reply_text(texts.POST_TEXT, reply_markup=buttons)
