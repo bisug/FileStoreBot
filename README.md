@@ -61,7 +61,7 @@ Or use the installed console script: `uv run file-store-bot`.
 | send video or document     | any   | Store it in your database channel        |
 | `/broadcast` (reply)       | owner | Copy a message to all registered users   |
 | `/announce` (reply)        | owner | Forward a message to all registered users |
-| `/stats`                   | owner | Ping, user count, uptime, versions       |
+| `/stats`                   | owner | Telegram/DB ping, user count, uptime, versions |
 
 ## Project structure
 

@@ -469,6 +469,49 @@ def test_link_buttons_use_bot_username():
     asyncio.run(run())
 
 
+def test_stats_reports_telegram_and_db_latency():
+    from src.plugins.stats import stats
+
+    class FakeDB:
+        async def latency_ms(self):
+            return 12.34
+
+        async def count_users(self):
+            return 7
+
+    class FakeClient:
+        def __init__(self):
+            self.me = SimpleNamespace(id=99, mention="@storebot")
+            self.db = FakeDB()
+            self.pings = 0
+
+        async def get_me(self):
+            raise AssertionError("stats must use cached client.me")
+
+        async def invoke(self, query):
+            self.pings += 1
+            return None
+
+    class FakeMessage:
+        def __init__(self):
+            self.text = None
+
+        async def reply_text(self, text):
+            self.text = text
+
+    async def run():
+        client = FakeClient()
+        message = FakeMessage()
+        await stats(client, message)
+        assert client.pings == 5
+        assert "**Telegram Ping:**" in message.text
+        assert "**DB Ping:** `12.3ms`" in message.text
+        assert "**Bot ID:** `99`" in message.text
+        assert "**Total Users:** `7`" in message.text
+
+    asyncio.run(run())
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 

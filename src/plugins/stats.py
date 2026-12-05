@@ -1,10 +1,11 @@
 import logging
+import statistics
 import sys
 import time
 
 import pymongo
 import pyrogram
-from pyrogram import Client, filters
+from pyrogram import Client, filters, raw
 
 from src.utils.filters import owner_only
 
@@ -28,6 +29,25 @@ def _uptime() -> str:
     return ":".join(parts) if parts else "0s"
 
 
+def _format_ms(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.1f}ms"
+
+
+async def _telegram_latency_ms(client: Client) -> float | None:
+    samples: list[float] = []
+    for _ in range(5):
+        started = time.perf_counter_ns()
+        try:
+            await client.invoke(
+                raw.functions.Ping(ping_id=time.perf_counter_ns() % (2**31))
+            )
+        except Exception:
+            logger.debug("Telegram ping sample failed", exc_info=True)
+            continue
+        samples.append((time.perf_counter_ns() - started) / 1_000_000)
+    return float(statistics.median(samples)) if samples else None
+
+
 @Client.on_message(group=10)
 async def register_user(client: Client, message) -> None:
     if message.from_user is None:
@@ -41,13 +61,17 @@ async def register_user(client: Client, message) -> None:
 
 @Client.on_message(filters.command("stats") & owner_only)
 async def stats(client: Client, message) -> None:
-    started = time.perf_counter()
-    me = await client.get_me()
-    ping_ms = round((time.perf_counter() - started) * 1000)
+    me = getattr(client, "me", None) or await client.get_me()
+    telegram_ms = await _telegram_latency_ms(client)
+    try:
+        db_ms: float | None = await client.db.latency_ms()
+    except RuntimeError:
+        db_ms = None
     users = await client.db.count_users()
     await message.reply_text(
         f"**Stats of** {me.mention}:\n\n"
-        f"**Ping:** `{ping_ms}ms`\n"
+        f"**Telegram Ping:** `{_format_ms(telegram_ms)}`\n"
+        f"**DB Ping:** `{_format_ms(db_ms)}`\n"
         f"**Bot ID:** `{me.id}`\n"
         f"**Total Users:** `{users}`\n"
         f"**Uptime:** `{_uptime()}`\n"
