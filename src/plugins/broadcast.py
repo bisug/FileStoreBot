@@ -45,7 +45,7 @@ async def _broadcast(client: Client, message, *, forward: bool) -> None:
     status = await message.reply_text("Started broadcasting!")
     done = 0
     failed = 0
-    for user_id in await client.db.get_user_ids():
+    async for user_id in client.db.iter_user_ids():
         if await _send(client, user_id, message.reply_to_message, forward):
             done += 1
         else:

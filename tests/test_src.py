@@ -95,9 +95,16 @@ def test_shorten_link_failure(monkeypatch):
 class FakeCollection:
     def __init__(self):
         self.calls = []
+        self.docs = []
+        self.fail_upserts = 0
 
     async def update_one(self, filter_, update, upsert=False):
+        from pymongo.errors import DuplicateKeyError
+
         self.calls.append((filter_, update, upsert))
+        if upsert and self.fail_upserts:
+            self.fail_upserts -= 1
+            raise DuplicateKeyError("E11000 duplicate key")
 
     async def find_one(self, filter_):
         return None
@@ -106,8 +113,8 @@ class FakeCollection:
         return 0
 
     async def find(self, filter_, projection=None):
-        if False:
-            yield {}
+        for doc in self.docs:
+            yield doc
 
 
 def _database_with_fakes():
@@ -128,6 +135,45 @@ def test_database_upserts():
         "$set": {"api_url": "https://api.example", "api_key": "key"}
     }
     assert db._users.calls[0][1] == {"$setOnInsert": {"user": 2}}
+
+
+def test_database_upsert_retries_on_duplicate_key():
+    db = _database_with_fakes()
+    db._tools.fail_upserts = 1
+    asyncio.run(db.set_channel(1, -100))
+    assert len(db._tools.calls) == 2
+
+
+def test_database_iter_user_ids():
+    db = _database_with_fakes()
+    db._users.docs = [{"user": 7}, {"user": 8}]
+
+    async def run():
+        return [uid async for uid in db.iter_user_ids()]
+
+    assert asyncio.run(run()) == [7, 8]
+
+
+class FakeAdmin:
+    def __init__(self, error=None):
+        self._error = error
+
+    async def command(self, name):
+        if self._error is not None:
+            raise self._error
+        return {"ok": 1}
+
+
+def test_database_ping():
+    from pymongo.errors import PyMongoError
+
+    db = _database_with_fakes()
+    db._client = SimpleNamespace(admin=FakeAdmin())
+    asyncio.run(db.ping())
+
+    db._client = SimpleNamespace(admin=FakeAdmin(PyMongoError("down")))
+    with pytest.raises(RuntimeError, match="Cannot connect to MongoDB"):
+        asyncio.run(db.ping())
 
 
 def test_database_remove_unsets():
