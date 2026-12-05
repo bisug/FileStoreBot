@@ -70,8 +70,7 @@ async def amain() -> None:
     try:
         await database.ping()
         await app.start()
-        me = await app.get_me()
-        app.bot_id = me.id
+        me = app.me
         app.bot_username = me.username
         app.bot_name = bot_name(me)
         logger.info("Deployed as %s (@%s, id=%s)", app.bot_name, me.username, me.id)

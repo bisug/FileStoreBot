@@ -8,7 +8,7 @@ from pyrogram.errors import FloodWait, MessageNotModified
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.utils import texts, tools
-from src.utils.encode import FILE_PREFIX, parse_start_param
+from src.utils.encode import BATCH_PREFIX, FILE_PREFIX, decode_payload
 from src.utils.files import deliver_batch, deliver_file
 
 logger = logging.getLogger(__name__)
@@ -136,10 +136,12 @@ def _confirm_remove_buttons(task: str) -> InlineKeyboardMarkup:
 
 @Client.on_message(filters.command("start") & filters.private)
 async def start(client: Client, message) -> None:
-    parsed = parse_start_param(message.text or "")
-    if parsed is not None:
-        prefix, parts = parsed
+    command = message.command or []
+    arg = command[1] if len(command) > 1 else ""
+    if arg.startswith((FILE_PREFIX, BATCH_PREFIX)):
+        prefix = FILE_PREFIX if arg.startswith(FILE_PREFIX) else BATCH_PREFIX
         try:
+            parts = decode_payload(arg[len(prefix) :])
             if prefix == FILE_PREFIX:
                 await deliver_file(
                     client,

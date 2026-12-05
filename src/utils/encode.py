@@ -12,11 +12,3 @@ def encode_payload(*parts: str | int) -> str:
 def decode_payload(payload: str) -> tuple[str, ...]:
     decoded = base64.urlsafe_b64decode(payload, padded=False).decode()
     return tuple(decoded.split("_"))
-
-
-def parse_start_param(text: str) -> tuple[str, tuple[str, ...]] | None:
-    for prefix in (FILE_PREFIX, BATCH_PREFIX):
-        marker = f"/start {prefix}"
-        if text.startswith(marker):
-            return prefix, decode_payload(text[len(marker) :].strip())
-    return None
