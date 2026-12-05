@@ -864,6 +864,71 @@ def test_media_file_id_supports_photo_audio_animation():
     assert media_file_id(anim_msg) == "ANIM"
 
 
+def test_remove_requires_confirmation():
+    from src.plugins.start import handle_callback
+
+    class FakeMsg:
+        def __init__(self):
+            self.edits = []
+
+        async def edit_text(self, text, reply_markup=None):
+            self.edits.append((text, reply_markup))
+
+    async def run():
+        message = FakeMsg()
+        query = SimpleNamespace(
+            data="rm_database",
+            from_user=SimpleNamespace(id=5, mention="@ada"),
+            message=message,
+        )
+        client = SimpleNamespace(db=SimpleNamespace(), me=None)
+        await handle_callback(client, query)
+        text, markup = message.edits[0]
+        assert "Remove your database setting?" in text
+        confirm = markup.inline_keyboard[0][0]
+        assert confirm.callback_data == "rmconfirm_database"
+
+    asyncio.run(run())
+
+
+def test_remove_confirm_deletes_setting():
+    from src.plugins.start import handle_callback
+
+    class FakeDB:
+        def __init__(self):
+            self.removed = []
+
+        async def get_tool(self, user_id):
+            return {"channel_id": -100}
+
+        async def remove_channel(self, user_id):
+            self.removed.append(user_id)
+
+    class FakeMsg:
+        async def edit_text(self, text, reply_markup=None):
+            raise AssertionError("no edit expected")
+
+    async def run():
+        answers = []
+
+        async def answer(text, show_alert=False):
+            answers.append(text)
+
+        query = SimpleNamespace(
+            data="rmconfirm_database",
+            from_user=SimpleNamespace(id=5, mention="@ada"),
+            message=FakeMsg(),
+            answer=answer,
+        )
+        db = FakeDB()
+        client = SimpleNamespace(db=db, me=None)
+        await handle_callback(client, query)
+        assert db.removed == [5]
+        assert any("removed" in a for a in answers)
+
+    asyncio.run(run())
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 

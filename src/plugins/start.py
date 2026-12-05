@@ -103,6 +103,21 @@ def _tool_buttons(name: str) -> InlineKeyboardMarkup:
     )
 
 
+def _confirm_remove_buttons(task: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(
+                    "Confirm Remove",
+                    style=ButtonStyle.DANGER,
+                    callback_data=f"rmconfirm_{task}",
+                )
+            ],
+            [InlineKeyboardButton("Back", callback_data=f"{task}_")],
+        ]
+    )
+
+
 @Client.on_message(filters.command("start") & filters.private)
 async def start(client: Client, message) -> None:
     parsed = parse_start_param(message.text or "")
@@ -201,7 +216,7 @@ async def handle_callback(client: Client, query) -> None:
         }
         if task in actions:
             await actions[task](client, query, db)
-    elif data.startswith("rm_"):
+    elif data.startswith("rmconfirm_"):
         task = data.split("_", 1)[1]
         actions = {
             "database": tools.delete_channel,
@@ -210,6 +225,14 @@ async def handle_callback(client: Client, query) -> None:
         }
         if task in actions:
             await actions[task](client, query, db)
+    elif data.startswith("rm_"):
+        task = data.split("_", 1)[1]
+        if task in ("database", "force", "shortener"):
+            await _edit_navigation(
+                query,
+                f"<b>Remove your {task} setting?</b>",
+                _confirm_remove_buttons(task),
+            )
     elif data.startswith("views_"):
         task = data.split("_", 1)[1]
         actions = {
