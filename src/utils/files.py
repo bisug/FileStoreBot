@@ -3,7 +3,12 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from pyrogram.enums import ButtonStyle, ChatMemberStatus
-from pyrogram.errors import FloodWait, MessageIdInvalid, UserNotParticipant
+from pyrogram.errors import (
+    ChatAdminRequired,
+    FloodWait,
+    MessageIdInvalid,
+    UserNotParticipant,
+)
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.utils import texts
@@ -49,39 +54,67 @@ async def _force_gate(
         member = await client.get_chat_member(force_channel, sender_id)
     except UserNotParticipant:
         member = None
+    except ChatAdminRequired:
+        logger.exception(
+            "Bot cannot check membership in force channel %s (needs admin)",
+            force_channel,
+        )
+        member = None
     except Exception:
         logger.exception("Failed to check force channel membership")
         member = None
     if member is not None and member.status == ChatMemberStatus.BANNED:
         await reply_target.reply_text("Sorry, you are banned from using me.")
         return False
-    if member is None:
+    joined = member is not None and member.status in {
+        ChatMemberStatus.OWNER,
+        ChatMemberStatus.ADMINISTRATOR,
+        ChatMemberStatus.MEMBER,
+        ChatMemberStatus.RESTRICTED,
+    }
+    if joined:
+        return True
+    join_url = await _invite_url(client, force_channel)
+    rows = []
+    if join_url:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    "Join Update Channel",
+                    style=ButtonStyle.PRIMARY,
+                    url=join_url,
+                )
+            ]
+        )
+    rows.append(
+        [
+            InlineKeyboardButton(
+                "Try Again",
+                style=ButtonStyle.SUCCESS,
+                callback_data=retry_data,
+            )
+        ]
+    )
+    await reply_target.reply_text(
+        texts.FORCE_MSG.format(name=sender_name),
+        reply_markup=InlineKeyboardMarkup(rows),
+    )
+    return False
+
+
+async def _invite_url(client: Client, force_channel: Any) -> str | None:
+    try:
         invite = await call_with_flood_retry(
             lambda: client.create_chat_invite_link(force_channel)
         )
-        buttons = InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton(
-                        "Join Update Channel",
-                        style=ButtonStyle.PRIMARY,
-                        url=invite.invite_link,
-                    )
-                ],
-                [
-                    InlineKeyboardButton(
-                        "Try Again",
-                        style=ButtonStyle.SUCCESS,
-                        callback_data=retry_data,
-                    )
-                ],
-            ]
-        )
-        await reply_target.reply_text(
-            texts.FORCE_MSG.format(name=sender_name), reply_markup=buttons
-        )
-        return False
-    return True
+    except Exception:
+        logger.exception("Failed to create force channel invite link")
+        invite = None
+    if invite is not None and invite.invite_link:
+        return invite.invite_link
+    if isinstance(force_channel, str) and force_channel.startswith("@"):
+        return f"https://t.me/{force_channel[1:]}"
+    return None
 
 
 async def _provider_mention(client: Client, owner_id: int) -> str:

@@ -929,6 +929,130 @@ def test_remove_confirm_deletes_setting():
     asyncio.run(run())
 
 
+class _ForceGateTarget:
+    def __init__(self):
+        self.replies = []
+
+    async def reply_text(self, text, reply_markup=None):
+        self.replies.append((text, reply_markup))
+
+
+def _force_gate_client(member_status=None, member_exc=None, invite_exc=None):
+    from pyrogram.enums import ChatMemberStatus
+
+    class FakeClient:
+        def __init__(self):
+            self.sent = None
+            self.invite_url = "https://t.me/+abc123"
+
+        async def get_chat_member(self, chat_id, user_id):
+            if member_exc is not None:
+                raise member_exc
+            return SimpleNamespace(status=member_status or ChatMemberStatus.MEMBER)
+
+        async def create_chat_invite_link(self, chat_id, **kwargs):
+            if invite_exc is not None:
+                raise invite_exc
+            return SimpleNamespace(invite_link=self.invite_url)
+
+        async def get_messages(self, chat_id, message_id):
+            return SimpleNamespace(
+                video=SimpleNamespace(file_id="FID"),
+                document=None,
+                caption="cap",
+                caption_entities=[],
+            )
+
+        async def send_cached_media(self, **kwargs):
+            self.sent = kwargs
+
+    return FakeClient()
+
+
+def _force_gate_db(force_channel):
+    class FakeDB:
+        async def get_tool(self, user_id):
+            return {"channel_id": -100, "force_channel": force_channel}
+
+    return FakeDB()
+
+
+def test_force_gate_blocks_left_member():
+    from pyrogram.enums import ChatMemberStatus
+
+    from src.utils.files import deliver_file
+
+    async def run():
+        client = _force_gate_client(member_status=ChatMemberStatus.LEFT)
+        target = _ForceGateTarget()
+        await deliver_file(
+            client,
+            _force_gate_db(-200),
+            owner_id=1,
+            file_id=2,
+            sender_id=5,
+            sender_name="Ada",
+            reply_target=target,
+        )
+        assert client.sent is None
+        text, markup = target.replies[0]
+        assert "Hey" in text
+        assert markup.inline_keyboard[0][0].url == "https://t.me/+abc123"
+
+    asyncio.run(run())
+
+
+def test_force_gate_allows_member():
+    from pyrogram.enums import ChatMemberStatus
+
+    from src.utils.files import deliver_file
+
+    async def run():
+        client = _force_gate_client(member_status=ChatMemberStatus.MEMBER)
+        target = _ForceGateTarget()
+        await deliver_file(
+            client,
+            _force_gate_db(-200),
+            owner_id=1,
+            file_id=2,
+            sender_id=5,
+            sender_name="Ada",
+            reply_target=target,
+        )
+        assert client.sent is not None
+        assert target.replies == []
+
+    asyncio.run(run())
+
+
+def test_force_gate_falls_back_to_username_link():
+    from pyrogram.errors import ChatAdminRequired, UserNotParticipant
+
+    from src.utils.files import deliver_file
+
+    async def run():
+        client = _force_gate_client(
+            member_exc=UserNotParticipant(),
+            invite_exc=ChatAdminRequired(),
+        )
+        target = _ForceGateTarget()
+        await deliver_file(
+            client,
+            _force_gate_db("@updates"),
+            owner_id=1,
+            file_id=2,
+            sender_id=5,
+            sender_name="Ada",
+            reply_target=target,
+        )
+        assert client.sent is None
+        _, markup = target.replies[0]
+        assert markup.inline_keyboard[0][0].url == "https://t.me/updates"
+        assert markup.inline_keyboard[1][0].callback_data == "retry_file#1_2"
+
+    asyncio.run(run())
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 
