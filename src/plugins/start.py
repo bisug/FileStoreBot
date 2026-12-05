@@ -47,13 +47,29 @@ def _home_buttons() -> InlineKeyboardMarkup:
     )
 
 
-def _tools_buttons() -> InlineKeyboardMarkup:
+def _tools_buttons(data: dict | None) -> InlineKeyboardMarkup:
+    def label(name: str, configured: bool) -> str:
+        return f"{name} ✓" if configured else f"{name} —"
+
+    data = data or {}
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("Database", callback_data="database_"),
-                InlineKeyboardButton("Force", callback_data="force_"),
-                InlineKeyboardButton("Shortener", callback_data="shortener_"),
+                InlineKeyboardButton(
+                    label("Database", bool(data.get("channel_id"))),
+                    callback_data="database_",
+                ),
+                InlineKeyboardButton(
+                    label("Force", bool(data.get("force_channel"))),
+                    callback_data="force_",
+                ),
+                InlineKeyboardButton(
+                    label(
+                        "Shortener",
+                        bool(data.get("api_url") and data.get("api_key")),
+                    ),
+                    callback_data="shortener_",
+                ),
             ],
             [InlineKeyboardButton("Back", callback_data="home_")],
         ]
@@ -156,8 +172,11 @@ async def handle_callback(client: Client, query) -> None:
             _home_buttons(),
         )
     elif data == "tools_":
+        tool_data = await db.get_tool(query.from_user.id)
         await _edit_navigation(
-            query, texts.TOOLS_TEXT.format(bot=_self_name(client)), _tools_buttons()
+            query,
+            texts.TOOLS_TEXT.format(bot=_self_name(client)),
+            _tools_buttons(tool_data),
         )
     elif data == "database_":
         await _edit_navigation(query, texts.DATABASE_TEXT, _tool_buttons("Database"))

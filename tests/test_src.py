@@ -763,6 +763,22 @@ def test_link_button_styles(monkeypatch):
     asyncio.run(run())
 
 
+def test_tools_buttons_show_configuration_state():
+    from src.plugins.start import _tools_buttons
+
+    unset = _tools_buttons(None).inline_keyboard[0]
+    assert [b.text for b in unset] == ["Database —", "Force —", "Shortener —"]
+
+    configured = _tools_buttons(
+        {"channel_id": -100, "api_url": "https://api.example", "api_key": "k"}
+    ).inline_keyboard[0]
+    assert [b.text for b in configured] == [
+        "Database ✓",
+        "Force —",
+        "Shortener ✓",
+    ]
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 
