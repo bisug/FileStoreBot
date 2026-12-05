@@ -1,4 +1,6 @@
 import asyncio
+import os
+import signal
 from types import SimpleNamespace
 
 import pytest
@@ -306,6 +308,72 @@ def test_start_sends_photo_with_start_img():
         assert message.photos[0][0] == "https://example.com/s.jpg"
 
     asyncio.run(run())
+
+
+def test_create_app_attaches_state():
+    from src.__main__ import create_app
+
+    config = Config.from_env({**GOOD_ENV, "START_IMG": "https://example.com/s.jpg"})
+    app, db = create_app(config)
+    try:
+        assert app.owner_id == 42
+        assert app.start_img == "https://example.com/s.jpg"
+        assert app.db is db
+        assert hasattr(app.conversations, "ask")
+    finally:
+        asyncio.run(db.close())
+
+
+def test_create_app_rejects_wrong_cwd(tmp_path, monkeypatch):
+    from src.__main__ import create_app
+
+    config = Config.from_env(GOOD_ENV)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(RuntimeError, match="repository root"):
+        create_app(config)
+
+
+def test_amain_graceful_shutdown_on_signal(monkeypatch):
+    from src import __main__ as entry
+
+    for key, value in GOOD_ENV.items():
+        monkeypatch.setenv(key, value)
+    calls = []
+
+    class FakeApp:
+        is_started = False
+
+        def __init__(self):
+            self.conversations = ConversationManager()
+
+        async def start(self):
+            self.is_started = True
+
+        async def stop(self):
+            calls.append("stop")
+            self.is_started = False
+
+        async def get_me(self):
+            return SimpleNamespace(username="bot")
+
+    class FakeDB:
+        async def ping(self):
+            calls.append("ping")
+
+        async def close(self):
+            calls.append("close")
+
+    fake_app = FakeApp()
+    monkeypatch.setattr(entry, "create_app", lambda config: (fake_app, FakeDB()))
+
+    async def run():
+        task = asyncio.create_task(entry.amain())
+        await asyncio.sleep(0.1)
+        os.kill(os.getpid(), signal.SIGTERM)
+        await asyncio.wait_for(task, 5)
+
+    asyncio.run(run())
+    assert calls == ["ping", "stop", "close"]
 
 
 def test_plugins_register_handlers():
