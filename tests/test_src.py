@@ -1,6 +1,9 @@
 import asyncio
 import os
 import signal
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -1112,6 +1115,22 @@ def test_invite_link_cached_and_recreated_after_expiry():
         files._invite_cache.clear()
 
     asyncio.run(run())
+
+
+def test_entrypoint_defers_heavy_imports():
+    code = (
+        "import src.__main__, sys; "
+        "loaded = [m for m in sys.modules if m.startswith(('pyrogram', 'pymongo'))]; "
+        "assert not loaded, loaded"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=Path(__file__).resolve().parent.parent,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_plugins_register_handlers():

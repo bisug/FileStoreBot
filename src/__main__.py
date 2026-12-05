@@ -4,13 +4,13 @@ import signal
 from pathlib import Path
 
 import uvloop
-from pyrogram import Client, enums, filters
-from pyrogram.handlers import MessageHandler
+lazy from pyrogram import Client, enums, filters
+lazy from pyrogram.handlers import MessageHandler
 
 from src.config import Config
-from src.database.mongo import Database
-from src.utils.conversation import ConversationManager
-from src.utils.texts import bot_name
+lazy from src.database.mongo import Database
+lazy from src.utils.conversation import ConversationManager
+lazy from src.utils.texts import bot_name
 
 logger = logging.getLogger(__name__)
 
