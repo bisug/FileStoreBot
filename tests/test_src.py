@@ -781,6 +781,33 @@ def test_tools_buttons_show_configuration_state():
     ]
 
 
+def test_media_file_id_supports_photo_audio_animation():
+    from src.utils.files import media_file_id
+
+    photo_msg = SimpleNamespace(
+        photo=[SimpleNamespace(file_id="small"), SimpleNamespace(file_id="large")]
+    )
+    assert media_file_id(photo_msg) == "large"
+
+    audio_msg = SimpleNamespace(
+        photo=None,
+        video=None,
+        document=None,
+        animation=None,
+        audio=SimpleNamespace(file_id="AUD"),
+    )
+    assert media_file_id(audio_msg) == "AUD"
+
+    anim_msg = SimpleNamespace(
+        photo=[],
+        video=None,
+        document=None,
+        animation=SimpleNamespace(file_id="ANIM"),
+        audio=None,
+    )
+    assert media_file_id(anim_msg) == "ANIM"
+
+
 def test_plugins_register_handlers():
     from pyrogram import Client
 

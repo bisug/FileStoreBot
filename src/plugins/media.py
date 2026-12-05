@@ -46,7 +46,15 @@ async def _link_buttons(
 
 
 @Client.on_message(
-    (filters.document | filters.video | filters.forwarded) & filters.private
+    (
+        filters.document
+        | filters.video
+        | filters.photo
+        | filters.animation
+        | filters.audio
+        | filters.forwarded
+    )
+    & filters.private
 )
 async def watcher(client: Client, message) -> None:
     user_id = message.from_user.id

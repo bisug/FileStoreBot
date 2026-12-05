@@ -19,7 +19,15 @@ logger = logging.getLogger(__name__)
 
 
 def media_file_id(message: Message) -> str | None:
-    media = message.video or message.document
+    photo = getattr(message, "photo", None)
+    if photo:
+        return photo[-1].file_id
+    media = (
+        getattr(message, "video", None)
+        or getattr(message, "document", None)
+        or getattr(message, "animation", None)
+        or getattr(message, "audio", None)
+    )
     return media.file_id if media is not None else None
 
 
