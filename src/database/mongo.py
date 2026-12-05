@@ -17,10 +17,10 @@ class Database:
     async def get_tool(self, user_id: int) -> ToolDoc | None:
         return await self._tools.find_one({"_id": user_id})
 
-    async def set_channel(self, user_id: int, channel_id: int) -> None:
+    async def set_channel(self, user_id: int, channel_id: int | str) -> None:
         await self._set_tool(user_id, "channel_id", channel_id)
 
-    async def set_force_channel(self, user_id: int, channel_id: int) -> None:
+    async def set_force_channel(self, user_id: int, channel_id: int | str) -> None:
         await self._set_tool(user_id, "force_channel", channel_id)
 
     async def set_shortener(self, user_id: int, api_url: str, api_key: str) -> None:
